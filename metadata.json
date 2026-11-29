@@ -1,0 +1,6 @@
+{
+  "name": "Кузня Жарів",
+  "description": "Кузня Жарів — кінематографічна лендінг-сторінка про давнє ремесло ковальства, вогонь та вічну майстерність.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

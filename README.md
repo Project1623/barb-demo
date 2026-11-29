@@ -1,11 +1,37 @@
-<div align="center">
+# КУЗНЯ — барбершоп у Києві
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Демонстраційний сайт барбершопу **КУЗНЯ** (Київ, вул. Антоновича, 14) на React, TypeScript і Vite.
 
-  <h1>Built with AI Studio</h2>
+## Медіа та демо-фото
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+> **Примітка:** Усі фотографії в секціях **«Барбери»** та **«Роботи»** (`src/data/content.ts` — `PAGE_CONTENT.barbers.items` і `PAGE_CONTENT.gallery.items`) є **тимчасовими демо-фото** (зі стокових джерел Pexels / Unsplash). Перед публікацією проєкту їх необхідно замінити на реальні фотографії майстрів і робіт клієнта.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Запуск і збірка
 
-</div>
+```bash
+npm install
+npm run dev
+npm run build
+```
+
+## Результати оптимізації продуктивності (Chrome DevTools, 1440×900, CPU throttling 6×)
+
+Вимірювання виконані на сценарії переходу `hero → s2 → hero` (6 с) до та після оптимізацій без зміни візуалу, таймінгів, easing та кількості кадрів у режимі `high`.
+
+| Показник | До оптимізації (Baseline) | Після оптимізації | Зміна |
+|---|---:|---:|---|
+| Середній FPS під час переходу | 25.6 fps | **41.9 fps** | +63.7% |
+| Мінімальний FPS | 0.8 fps | **10.0 fps** | ×12.5 |
+| Максимальний час кадру | 1333.2 ms | **100.0 ms** | −92.5% |
+| Long Tasks > 100 ms | 8 | **0** | −100% |
+| Long Tasks > 50 ms (кількість / сума) | 15 / 4515 ms | **9 / 561 ms** | −87.6% суми |
+| Макс. Long Task | 1324 ms | **76 ms** | −94.3% |
+| CPU Task / Layout Duration | 6782.6 ms / 164.4 ms | **2983.4 ms / 72.4 ms** | −56% / −56% |
+| JS Heap (`JSHeapUsedSize` / `performance.memory`) | 9.51 MB / 26.32 MB | **10.14 MB / 16.31 MB** | < 120 MB (ліміт) |
+| Загальний розмір `dist/` | 5.0 MB | **1.3 MB** | −74% |
+| Основний JS-бандл (`dist/assets/index-*.js`) | 1.07 MB | **644.99 kB** (190.5 kB gzip) | −40% |
+| CSS-бандл (`dist/assets/index-*.css`) | 70 KB | **59.89 kB** (12.1 kB gzip) | −14% |
+| Локальні зображення (`src/assets/images/`) | 3.9 MB (`.jpg`) | **563 KB** (`.webp`) | −85.6% |
+
+Адаптивні рівні рендера (`high`, `mid`, `low`) визначаються автоматично за параметрами пристрою та FPS-watchdog перших 90 кадрів; для ручної перевірки підтримується query-параметр `?tier=high|mid|low`.
+
