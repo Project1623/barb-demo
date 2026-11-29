@@ -465,7 +465,7 @@ export const PAGE_CONTENT = {
         experience: '9 років досвіду',
         specialty: 'Класика і фейд',
         imageUrl:
-          'https://images.pexels.com/photos/3998427/pexels-photo-3998427.jpeg?auto=compress&cs=tinysrgb&w=900',
+          'https://images.pexels.com/photos/3998427/pexels-photo-3998427.jpeg?auto=compress&cs=tinysrgb&w=720',
         image:
           'https://images.pexels.com/photos/3998427/pexels-photo-3998427.jpeg?auto=compress&cs=tinysrgb&w=900',
         imageAlt: 'Олександр Коваль — Засновник, Класика і фейд',
@@ -491,7 +491,7 @@ export const PAGE_CONTENT = {
         experience: '6 років досвіду',
         specialty: 'Борода і гоління',
         imageUrl:
-          'https://images.pexels.com/photos/2076930/pexels-photo-2076930.jpeg?auto=compress&cs=tinysrgb&w=900',
+          'https://images.pexels.com/photos/2076930/pexels-photo-2076930.jpeg?auto=compress&cs=tinysrgb&w=720',
         image:
           'https://images.pexels.com/photos/2076930/pexels-photo-2076930.jpeg?auto=compress&cs=tinysrgb&w=900',
         imageAlt: 'Дмитро Лисенко — Барбер, Борода і гоління',
@@ -517,7 +517,7 @@ export const PAGE_CONTENT = {
         experience: '4 роки досвіду',
         specialty: 'Текстура і модерн',
         imageUrl:
-          'https://images.unsplash.com/photo-1593702288056-7927b442d0fa?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1593702288056-7927b442d0fa?auto=format&fit=crop&w=720&q=80',
         image:
           'https://images.unsplash.com/photo-1593702288056-7927b442d0fa?auto=format&fit=crop&w=900&q=80',
         imageAlt: 'Ігор Мельник — Барбер, Текстура і модерн',
@@ -547,7 +547,7 @@ export const PAGE_CONTENT = {
         title: 'Фейд',
         caption: 'Плавний перехід і чіткий силует скронь',
         imageUrl:
-          'https://images.unsplash.com/photo-1622296089863-eb7fc530daa8?auto=format&fit=crop&w=1200&q=80',
+          'https://images.unsplash.com/photo-1622296089863-eb7fc530daa8?auto=format&fit=crop&w=640&q=80',
         image:
           'https://images.unsplash.com/photo-1622296089863-eb7fc530daa8?auto=format&fit=crop&w=1200&q=80',
         imageAlt: 'Фейд — плавний перехід і чіткий силует скронь',
@@ -570,7 +570,7 @@ export const PAGE_CONTENT = {
         title: 'Борода',
         caption: 'Збалансована довжина та геометрія контурів',
         imageUrl:
-          'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=80',
+          'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=640&q=80',
         image:
           'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=80',
         imageAlt: 'Борода — збалансована довжина та геометрія контурів',
@@ -593,7 +593,7 @@ export const PAGE_CONTENT = {
         title: 'Гоління',
         caption: 'Гарячі рушники та чистий контур вилиць',
         imageUrl:
-          'https://images.unsplash.com/photo-1517832606299-7ae9b720a186?auto=format&fit=crop&w=1200&q=80',
+          'https://images.unsplash.com/photo-1517832606299-7ae9b720a186?auto=format&fit=crop&w=640&q=80',
         image:
           'https://images.unsplash.com/photo-1517832606299-7ae9b720a186?auto=format&fit=crop&w=1200&q=80',
         imageAlt: 'Гоління — гарячі рушники та чистий контур вилиць',
@@ -616,7 +616,7 @@ export const PAGE_CONTENT = {
         title: 'Інструменти',
         caption: 'Холодна сталь, ножиці та точні леза',
         imageUrl:
-          'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1200&q=80',
+          'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=640&q=80',
         image:
           'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1200&q=80',
         imageAlt: 'Інструменти — холодна сталь, ножиці та точні леза',
@@ -639,7 +639,7 @@ export const PAGE_CONTENT = {
         title: 'Деталі',
         caption: 'Охайне окантування й увага до кожної лінії',
         imageUrl:
-          'https://images.pexels.com/photos/1319460/pexels-photo-1319460.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          'https://images.pexels.com/photos/1319460/pexels-photo-1319460.jpeg?auto=compress&cs=tinysrgb&w=640',
         image:
           'https://images.pexels.com/photos/1319460/pexels-photo-1319460.jpeg?auto=compress&cs=tinysrgb&w=1200',
         imageAlt: 'Деталі — охайне окантування й увага до кожної лінії',
@@ -662,7 +662,7 @@ export const PAGE_CONTENT = {
         title: 'Точність',
         caption: 'Точний зріз ножицями і природна текстура',
         imageUrl:
-          'https://images.pexels.com/photos/1805600/pexels-photo-1805600.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          'https://images.pexels.com/photos/1805600/pexels-photo-1805600.jpeg?auto=compress&cs=tinysrgb&w=640',
         image:
           'https://images.pexels.com/photos/1805600/pexels-photo-1805600.jpeg?auto=compress&cs=tinysrgb&w=1200',
         imageAlt: 'Точність — точний зріз ножицями і природна текстура',

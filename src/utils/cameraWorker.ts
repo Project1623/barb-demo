@@ -55,7 +55,10 @@ async function runDecode(videoUrl: string, tier: Tier): Promise<void> {
     self.postMessage({ type: 'meta', expectedFrameCount });
 
     const offscreen = new OffscreenCanvas(cfg.width, cfg.height);
-    const octx = offscreen.getContext('2d');
+    const octx = offscreen.getContext('2d', {
+      willReadFrequently: true,
+      alpha: false,
+    });
     if (!octx) {
       self.postMessage({ type: 'fallback' });
       return;
@@ -84,16 +87,13 @@ async function runDecode(videoUrl: string, tier: Tier): Promise<void> {
               frame.close();
               return;
             }
-            if (encodingPaused && emittedCount >= Math.max(8, Math.ceil(expectedFrameCount * 0.4))) {
-              await waitIfPaused();
-              if (destroyed) {
-                frame.close();
-                return;
-              }
-            }
-
             octx.drawImage(frame, 0, 0, cfg.width, cfg.height);
             frame.close();
+
+            if (encodingPaused) {
+              await waitIfPaused();
+              if (destroyed) return;
+            }
 
             const blob = await offscreen.convertToBlob({
               type: 'image/jpeg',
@@ -109,7 +109,8 @@ async function runDecode(videoUrl: string, tier: Tier): Promise<void> {
               // @ts-expect-error DedicatedWorkerGlobalScope transfer array
               [ab]
             );
-            await new Promise((r) => setTimeout(r, 12));
+            const readyThreshold = Math.max(8, Math.ceil(expectedFrameCount * 0.4));
+            await new Promise((r) => setTimeout(r, emittedCount >= readyThreshold ? 4 : 1));
           } finally {
             pendingEncodes = Math.max(0, pendingEncodes - 1);
           }
@@ -128,7 +129,7 @@ async function runDecode(videoUrl: string, tier: Tier): Promise<void> {
     const bytes = new Uint8Array(buffer);
     for (let i = 0; i < track.samples.length; i++) {
       if (destroyed || decoderError) break;
-      if (encodingPaused && emittedCount >= Math.max(8, Math.ceil(expectedFrameCount * 0.4))) {
+      if (encodingPaused) {
         await waitIfPaused();
         if (destroyed || decoderError) break;
       }

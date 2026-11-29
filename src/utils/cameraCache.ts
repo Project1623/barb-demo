@@ -154,6 +154,7 @@ export class CameraFrameCache {
   }
 
   public setEncodingPaused(paused: boolean) {
+    if (paused === this.encodingPaused) return;
     this.encodingPaused = paused;
     if (this.worker) {
       this.worker.postMessage({ type: 'pause', paused });
@@ -165,7 +166,7 @@ export class CameraFrameCache {
   }
 
   private async waitIfEncodingPaused(): Promise<void> {
-    while (!this.destroyed && this.encodingPaused && this.isReady()) {
+    while (!this.destroyed && this.encodingPaused) {
       await new Promise<void>((resolve) => {
         this.pauseResolvers.push(resolve);
       });
@@ -275,8 +276,12 @@ export class CameraFrameCache {
           this.expectedFrameCount = msg.expectedFrameCount;
         } else if (msg.type === 'frame') {
           const blob = new Blob([msg.buffer], { type: 'image/jpeg' });
+          const len = this.frames.length;
+          const needsSort = len > 0 && this.frames[len - 1].timestampUs > msg.timestampUs;
           this.frames.push({ timestampUs: msg.timestampUs, blob });
-          this.frames.sort((a, b) => a.timestampUs - b.timestampUs);
+          if (needsSort) {
+            this.frames.sort((a, b) => a.timestampUs - b.timestampUs);
+          }
           if (!this.primed && this.isReady()) {
             this.primed = true;
             this.prefetchWindow(0, 1);
@@ -386,23 +391,17 @@ export class CameraFrameCache {
               frame.close();
               return;
             }
+            octx.drawImage(frame, 0, 0, cfg.width, cfg.height);
+            frame.close();
+
             if (typeof document !== 'undefined' && document.hidden) {
               await this.waitUntilVisible();
-              if (this.destroyed) {
-                frame.close();
-                return;
-              }
+              if (this.destroyed) return;
             }
             if (this.encodingPaused && this.isReady()) {
               await this.waitIfEncodingPaused();
-              if (this.destroyed) {
-                frame.close();
-                return;
-              }
+              if (this.destroyed) return;
             }
-
-            octx.drawImage(frame, 0, 0, cfg.width, cfg.height);
-            frame.close();
 
             const blob = await encodeOffscreenBlob();
             if (blob && !this.destroyed) {

@@ -146,35 +146,14 @@ const PageScrollSections: React.FC<PageScrollSectionsProps> = React.memo(({
       className="page-content"
       data-testid="page-content"
       aria-label="Детальна інформація про барбершоп КУЗНЯ"
-      style={{
-        backgroundImage: `linear-gradient(to bottom, rgba(12, 10, 9, 0.90) 0%, rgba(13, 11, 10, 0.85) 38%, rgba(12, 10, 9, 0.93) 100%), url("${ASSETS.section2Plate}")`,
-      }}
     >
-      <svg
+      <div
+        className="page-bg"
         aria-hidden="true"
-        width="0"
-        height="0"
-        style={{ position: 'absolute', pointerEvents: 'none' }}
-      >
-        <defs>
-          <filter id="liquid-glass-refract" x="-5%" y="-5%" width="110%" height="110%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.012"
-              numOctaves="2"
-              seed="3"
-              result="noise"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="noise"
-              scale="8"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
+        style={{
+          backgroundImage: `linear-gradient(to bottom, rgba(12, 10, 9, 0.90) 0%, rgba(13, 11, 10, 0.85) 38%, rgba(12, 10, 9, 0.93) 100%), url("${ASSETS.section2Plate}")`,
+        }}
+      />
 
       <div className="page-shell">
         <section id="services" className="page-section" aria-labelledby="services-heading">
@@ -284,9 +263,7 @@ const PageScrollSections: React.FC<PageScrollSectionsProps> = React.memo(({
                     alt={barber.imageAlt}
                     width={900}
                     height={1200}
-                    loading="lazy"
                     decoding="async"
-                    fetchPriority="low"
                     className="page-card-img"
                   />
                   <span className="page-card-grad" aria-hidden="true" />

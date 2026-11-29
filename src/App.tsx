@@ -49,7 +49,6 @@ export default function App() {
   } | null>(null);
   const [bookingOpen, setBookingOpen] = useState<boolean>(false);
   const [bookingServiceId, setBookingServiceId] = useState<string | undefined>(undefined);
-  const [heroSettled, setHeroSettled] = useState<boolean>(false);
   const [perfHudEnabled] = useState<boolean>(() => isPerfHudEnabled());
 
   const stageRef = useRef<HTMLElement | null>(null);
@@ -602,7 +601,6 @@ export default function App() {
       });
       stage?.classList.add('is-s2');
       stage?.classList.remove('cam-on', 'is-animating');
-      cameraCacheRef.current?.setEncodingPaused(false);
       if (plateS2Ref.current) {
         plateS2Ref.current.style.opacity = '1';
       }
@@ -621,6 +619,12 @@ export default function App() {
         ...s2CardRefs.current,
       ]);
       lockedRef.current = false;
+      const resumeTimer = window.setTimeout(() => {
+        if (!lockedRef.current && window.scrollY <= 16) {
+          cameraCacheRef.current?.setEncodingPaused(false);
+        }
+      }, 900);
+      timersRef.current.push(resumeTimer);
     }, 2300);
 
     timersRef.current.push(finishTimer);
@@ -719,7 +723,6 @@ export default function App() {
         plateS2Ref.current.style.opacity = '0';
       }
       stage?.classList.remove('cam-on', 'is-animating');
-      cameraCacheRef.current?.setEncodingPaused(false);
       for (const anim of runningAnimsRef.current) {
         try {
           anim.cancel();
@@ -742,6 +745,12 @@ export default function App() {
         ...s2CardRefs.current,
       ]);
       lockedRef.current = false;
+      const resumeTimer = window.setTimeout(() => {
+        if (!lockedRef.current && window.scrollY <= 16) {
+          cameraCacheRef.current?.setEncodingPaused(false);
+        }
+      }, 600);
+      timersRef.current.push(resumeTimer);
     }, 2300);
 
     timersRef.current.push(finishTimer);
@@ -835,7 +844,6 @@ export default function App() {
 
     const startPostHeroWatchdog = () => {
       if (disposed) return;
-      setHeroSettled(true);
       stopWatchdog = startFpsWatchdog();
       void decodeImg(plateS2Ref.current);
       armCameraPreload();
@@ -947,6 +955,12 @@ export default function App() {
     if (sceneState !== 's2') return;
 
     let rafId: number | null = null;
+    let scrollIdleTimer: number | null = null;
+    let lastProgress = -1;
+    let lastStageScrolled: boolean | null = null;
+    let lastStageCovered: boolean | null = null;
+    let lastNavScrolled: boolean | null = null;
+    let lastHintHidden: boolean | null = null;
 
     const syncScroll = () => {
       rafId = null;
@@ -955,14 +969,49 @@ export default function App() {
       const p = Math.min(1, Math.max(0, y / vh));
       const stage = stageRef.current;
       if (stage) {
-        stage.style.setProperty('--page-progress', String(p));
-        stage.classList.toggle('is-scrolled', y > 2);
+        if (Math.abs(p - lastProgress) > 0.0005) {
+          lastProgress = p;
+          stage.style.setProperty('--page-progress', p.toFixed(4));
+        }
+        const stageScrolled = y > 2;
+        if (stageScrolled !== lastStageScrolled) {
+          lastStageScrolled = stageScrolled;
+          stage.classList.toggle('is-scrolled', stageScrolled);
+        }
+        const stageCovered = y >= vh + 8;
+        if (stageCovered !== lastStageCovered) {
+          lastStageCovered = stageCovered;
+          stage.classList.toggle('is-page-covered', stageCovered);
+        }
       }
-      setIsScrolled(y > 8);
-      setIsScrollHintHidden(y > 24);
+      const navScrolled = y > 8;
+      if (navScrolled !== lastNavScrolled) {
+        lastNavScrolled = navScrolled;
+        setIsScrolled(navScrolled);
+      }
+      const hintHidden = y > 24;
+      if (hintHidden !== lastHintHidden) {
+        lastHintHidden = hintHidden;
+        setIsScrollHintHidden(hintHidden);
+      }
+
+      if (y > 16) {
+        cameraCacheRef.current?.setEncodingPaused(true);
+      }
     };
 
     const onScroll = () => {
+      cameraCacheRef.current?.setEncodingPaused(true);
+      if (scrollIdleTimer !== null) {
+        window.clearTimeout(scrollIdleTimer);
+      }
+      scrollIdleTimer = window.setTimeout(() => {
+        scrollIdleTimer = null;
+        if (!lockedRef.current && window.scrollY <= 16) {
+          cameraCacheRef.current?.setEncodingPaused(false);
+        }
+      }, 400);
+
       if (rafId === null) {
         rafId = window.requestAnimationFrame(syncScroll);
       }
@@ -972,6 +1021,13 @@ export default function App() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
+      stageRef.current?.classList.remove('is-page-covered');
+      if (!lockedRef.current) {
+        cameraCacheRef.current?.setEncodingPaused(false);
+      }
+      if (scrollIdleTimer !== null) {
+        window.clearTimeout(scrollIdleTimer);
+      }
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
       }
@@ -1425,23 +1481,6 @@ export default function App() {
           onBookClick={handleOpenDefaultBooking}
           onBackToS2={handleBackToS2}
           onOpenDetail={handleOpenDetail}
-        />
-      )}
-
-      {heroSettled && getTier() !== 'low' && (
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'fixed',
-            left: '-9999px',
-            top: 0,
-            width: '4px',
-            height: '4px',
-            opacity: 0.001,
-            pointerEvents: 'none',
-            backdropFilter: 'blur(26px) saturate(165%) brightness(1.04)',
-            WebkitBackdropFilter: 'blur(26px) saturate(165%) brightness(1.04)',
-          }}
         />
       )}
 
