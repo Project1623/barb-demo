@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detectTier, evaluateWatchdogWindow, hasExplicitQueryTier } from './quality';
+import {
+  detectTier,
+  evaluateWatchdogWindow,
+  hasExplicitQueryTier,
+  isExplicitLowTier,
+} from './quality';
 
 test('detectTier returns low for constrained hardware or network preferences', () => {
   assert.equal(detectTier({ cores: 2, memory: 8 }), 'low');
@@ -29,6 +34,9 @@ test('detectTier honors explicit valid queryTier override and disables watchdog'
   assert.equal(hasExplicitQueryTier({ queryTier: 'high' }), true);
   assert.equal(hasExplicitQueryTier({ queryTier: 'low' }), true);
   assert.equal(hasExplicitQueryTier({ queryTier: null }), false);
+  assert.equal(isExplicitLowTier({ queryTier: 'low' }), true);
+  assert.equal(isExplicitLowTier({ queryTier: 'high' }), false);
+  assert.equal(isExplicitLowTier({ queryTier: null }), false);
 });
 
 test('evaluateWatchdogWindow protects strong desktop from low tier and never enables crossfade on >4GB desktop', () => {

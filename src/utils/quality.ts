@@ -42,9 +42,18 @@ export function hasExplicitQueryTier(env: TierDetectionEnv = readBrowserEnv()): 
   return Boolean(env.queryTier && VALID_TIERS.has(env.queryTier));
 }
 
+export function isExplicitLowTier(env: TierDetectionEnv = readBrowserEnv()): boolean {
+  return env.queryTier === 'low';
+}
+
 export function isPerfHudEnabled(): boolean {
   if (typeof window === 'undefined') return false;
   return new URLSearchParams(window.location.search).get('perf') === '1';
+}
+
+export function isCamDebugEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).get('camdebug') === '1';
 }
 
 export function detectTier(env: TierDetectionEnv = readBrowserEnv()): Tier {
@@ -119,6 +128,7 @@ export function evaluateWatchdogWindow(
 
 let currentTier: Tier = detectTier();
 let cameraDisabled = false;
+let cameraTransitionPlayed = false;
 let watchdogStarted = false;
 let watchdogCompleted = false;
 const listeners = new Set<(tier: Tier, cameraDisabled: boolean) => void>();
@@ -138,7 +148,15 @@ export function getTier(): Tier {
 }
 
 export function isCameraDisabled(): boolean {
-  return cameraDisabled;
+  return cameraDisabled || isExplicitLowTier();
+}
+
+export function markCameraTransitionPlayed(): void {
+  cameraTransitionPlayed = true;
+}
+
+export function hasCameraTransitionPlayed(): boolean {
+  return cameraTransitionPlayed;
 }
 
 export function setTier(nextTier: Tier, disableCamera = cameraDisabled): void {
@@ -179,16 +197,25 @@ export function startFpsWatchdog(): () => void {
     return () => undefined;
   }
 
+  const initialEnv = readBrowserEnv();
+  const isStrongDesktop = !initialEnv.isMobile && (initialEnv.cores ?? 8) >= 8;
+  if (isStrongDesktop) {
+    watchdogCompleted = true;
+    return () => undefined;
+  }
+
   watchdogStarted = true;
   const WARMUP_FRAMES = 10;
   const WINDOW_FRAMES = 90;
   const REQUIRED_SLOW_WINDOWS = 2;
+  const REQUIRED_MOBILE_DISABLE_WINDOWS = 3;
 
   let rafId: number | null = null;
   let warmupCount = 0;
   let frameCount = 0;
   let sumDt = 0;
   let slowWindows = 0;
+  let disableCameraWindows = 0;
   let lastTime: number | null = null;
   let stopped = false;
 
@@ -232,22 +259,38 @@ export function startFpsWatchdog(): () => void {
         if (frameCount >= WINDOW_FRAMES) {
           const avg = sumDt / frameCount;
           const result = evaluateWatchdogWindow(avg, currentTier);
-          const isSlow =
-            result.nextTier !== currentTier || result.disableCamera;
+          const wantsTierDrop = result.nextTier !== currentTier;
+          const wantsDisable =
+            result.disableCamera && cameraTransitionPlayed;
 
-          if (!isSlow) {
+          if (!wantsTierDrop && !wantsDisable) {
+            slowWindows = 0;
+            disableCameraWindows = 0;
             stop(true);
             return;
           }
 
-          slowWindows++;
-          if (slowWindows >= REQUIRED_SLOW_WINDOWS) {
-            setTier(result.nextTier, result.disableCamera);
-            stop(true);
-            return;
+          if (wantsTierDrop) {
+            slowWindows++;
+            if (slowWindows >= REQUIRED_SLOW_WINDOWS) {
+              setTier(result.nextTier, cameraDisabled);
+              if (!result.disableCamera) {
+                stop(true);
+                return;
+              }
+            }
           }
 
-          // Start second consecutive 90-frame confirmation window (with 10 warmup frames)
+          if (wantsDisable) {
+            disableCameraWindows++;
+            if (disableCameraWindows >= REQUIRED_MOBILE_DISABLE_WINDOWS) {
+              setTier(result.nextTier, true);
+              stop(true);
+              return;
+            }
+          }
+
+          // Start consecutive confirmation window (with 10 warmup frames)
           warmupCount = 0;
           frameCount = 0;
           sumDt = 0;

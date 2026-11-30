@@ -115,3 +115,119 @@ export function computeBoundedCanvasSize(
     height: Math.max(1, Math.round(rawH * scale)),
   };
 }
+
+/**
+ * Selects uniformly distributed sample indices from 0..(totalSamples-1)
+ * covering the entire camera trajectory [0%..100%] in Pass 1.
+ */
+export function computePass1SampleSet(
+  totalSamples: number,
+  targetCount = 25
+): Set<number> {
+  const result = new Set<number>();
+  if (totalSamples <= 0) return result;
+  if (totalSamples <= targetCount) {
+    for (let i = 0; i < totalSamples; i++) result.add(i);
+    return result;
+  }
+  const safeCount = Math.max(2, targetCount);
+  for (let k = 0; k < safeCount; k++) {
+    const idx = Math.round((k * (totalSamples - 1)) / (safeCount - 1));
+    result.add(idx);
+  }
+  return result;
+}
+
+/**
+ * Verifies there are at least `minCount` frames and the first `minCount`
+ * timestamps are monotonically non-decreasing.
+ */
+export function hasSequentialTimestamps(
+  timestampsUs: ReadonlyArray<number>,
+  minCount = 20
+): boolean {
+  if (timestampsUs.length < minCount) return false;
+  for (let i = 1; i < minCount; i++) {
+    if (timestampsUs[i] < timestampsUs[i - 1]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const CACHE_PACK_MAGIC = 0x4b434631; // "KCF1"
+
+export interface PackedCameraFrameInput {
+  timestampUs: number;
+  bytes: Uint8Array;
+}
+
+export interface UnpackedCameraCache {
+  pass: number;
+  totalFrames: number;
+  frames: Array<{ timestampUs: number; buffer: ArrayBuffer }>;
+}
+
+export function packCameraFrames(
+  pass: number,
+  totalFrames: number,
+  frames: ReadonlyArray<PackedCameraFrameInput>
+): ArrayBuffer {
+  const headerSize = 20 + frames.length * 12;
+  let payloadSize = 0;
+  for (let i = 0; i < frames.length; i++) {
+    payloadSize += frames[i].bytes.byteLength;
+  }
+  const out = new ArrayBuffer(headerSize + payloadSize);
+  const view = new DataView(out);
+  const outBytes = new Uint8Array(out);
+
+  view.setUint32(0, CACHE_PACK_MAGIC);
+  view.setUint32(4, 1); // format version
+  view.setUint32(8, pass);
+  view.setUint32(12, totalFrames);
+  view.setUint32(16, frames.length);
+
+  let metaOffset = 20;
+  let dataOffset = headerSize;
+  for (let i = 0; i < frames.length; i++) {
+    const item = frames[i];
+    view.setFloat64(metaOffset, item.timestampUs);
+    view.setUint32(metaOffset + 8, item.bytes.byteLength);
+    metaOffset += 12;
+    outBytes.set(item.bytes, dataOffset);
+    dataOffset += item.bytes.byteLength;
+  }
+  return out;
+}
+
+export function unpackCameraFrames(buffer: ArrayBuffer): UnpackedCameraCache | null {
+  if (buffer.byteLength < 20) return null;
+  const view = new DataView(buffer);
+  if (view.getUint32(0) !== CACHE_PACK_MAGIC) return null;
+  if (view.getUint32(4) !== 1) return null;
+
+  const pass = view.getUint32(8);
+  const totalFrames = view.getUint32(12);
+  const count = view.getUint32(16);
+  const headerSize = 20 + count * 12;
+  if (buffer.byteLength < headerSize) return null;
+
+  const frames: Array<{ timestampUs: number; buffer: ArrayBuffer }> = [];
+  let metaOffset = 20;
+  let dataOffset = headerSize;
+  for (let i = 0; i < count; i++) {
+    const timestampUs = view.getFloat64(metaOffset);
+    const len = view.getUint32(metaOffset + 8);
+    metaOffset += 12;
+    if (dataOffset + len > buffer.byteLength) return null;
+    frames.push({
+      timestampUs,
+      buffer: buffer.slice(dataOffset, dataOffset + len),
+    });
+    dataOffset += len;
+  }
+
+  return { pass, totalFrames, frames };
+}
+

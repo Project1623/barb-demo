@@ -11,6 +11,10 @@ import { DetailPanel } from './components/DetailPanel';
 import { PageScroll } from './components/PageScroll';
 import { PerfHud } from './components/PerfHud';
 import {
+  CamDebugOverlay,
+  type CameraFallbackReason,
+} from './components/CamDebugOverlay';
+import {
   ASSETS,
   DetailItem,
   HERO_COPY,
@@ -20,8 +24,11 @@ import {
 import { CameraFrameCache } from './utils/cameraCache';
 import {
   getTier,
+  isCamDebugEnabled,
   isCameraDisabled,
+  isExplicitLowTier,
   isPerfHudEnabled,
+  markCameraTransitionPlayed,
   startFpsWatchdog,
 } from './utils/quality';
 import {
@@ -50,6 +57,7 @@ export default function App() {
   const [bookingOpen, setBookingOpen] = useState<boolean>(false);
   const [bookingServiceId, setBookingServiceId] = useState<string | undefined>(undefined);
   const [perfHudEnabled] = useState<boolean>(() => isPerfHudEnabled());
+  const [camDebugEnabled] = useState<boolean>(() => isCamDebugEnabled());
 
   const stageRef = useRef<HTMLElement | null>(null);
   const plateH1Ref = useRef<HTMLImageElement | null>(null);
@@ -85,6 +93,10 @@ export default function App() {
   const camRafRef = useRef<number | null>(null);
   const camCleanupRef = useRef<(() => void) | null>(null);
   const cameraCacheRef = useRef<CameraFrameCache | null>(null);
+  const camActiveRef = useRef<boolean>(false);
+  const fallbackReasonRef = useRef<CameraFallbackReason>(
+    isExplicitLowTier() ? 'tier-low' : 'none'
+  );
   const s2KeyframesCacheRef = useRef<Map<string, Keyframe[]>>(new Map());
 
   const getCachedSection2Keyframes = useCallback((vh: number, reverse: boolean) => {
@@ -125,7 +137,7 @@ export default function App() {
       camRafRef.current = null;
     }
     stageRef.current?.classList.remove('is-animating');
-    cameraCacheRef.current?.setEncodingPaused(false);
+    camActiveRef.current = false;
   }, []);
 
   const commitAndCancelRunning = useCallback(() => {
@@ -358,99 +370,171 @@ export default function App() {
       const plateS2 = plateS2Ref.current;
       const cache = cameraCacheRef.current;
 
-      if (
-        isCameraDisabled() ||
-        !cache ||
-        !cache.isReady() ||
-        reducedMotionRef.current
-      ) {
+      const runCrossfade = (cfDelay: number, cfDuration: number) => {
+        camActiveRef.current = false;
         if (plateS2) {
           trackAnim(
             plateS2.animate(
               [{ opacity: forward ? 0 : 1 }, { opacity: forward ? 1 : 0 }],
               {
-                delay,
-                duration,
+                delay: cfDelay,
+                duration: cfDuration,
                 easing: EASINGS.COUT,
                 fill: 'both',
               }
             )
           );
         }
+      };
+
+      if (reducedMotionRef.current) {
+        fallbackReasonRef.current = 'reduced-motion';
+        runCrossfade(delay, duration);
         return;
       }
 
-      const startTimer = window.setTimeout(() => {
-        stage?.classList.add('cam-on');
-        let startTime = performance.now();
-        let hiddenAt: number | null = null;
-        let finished = false;
+      if (isCameraDisabled()) {
+        fallbackReasonRef.current = 'tier-low';
+        runCrossfade(delay, duration);
+        return;
+      }
 
-        const finishCamera = () => {
-          if (finished) return;
-          finished = true;
-          camRafRef.current = null;
-          cleanupVis();
-          if (plateS2) {
-            plateS2.style.opacity = forward ? '1' : '0';
-          }
-          if (!forward) {
-            stage?.classList.remove('cam-on');
-          }
-          cache.releaseBitmapsExceptCurrent();
-        };
+      if (!cache) {
+        fallbackReasonRef.current = 'no-cache';
+        runCrossfade(delay, duration);
+        return;
+      }
 
-        const tick = (now: number) => {
-          if (finished) return;
-          if (document.hidden) {
+      let cancelled = false;
+      let startTimer: number | null = null;
+      let cleanupVisFn: (() => void) | null = null;
+
+      camCleanupRef.current = () => {
+        cancelled = true;
+        camActiveRef.current = false;
+        if (startTimer !== null) {
+          window.clearTimeout(startTimer);
+          startTimer = null;
+        }
+        if (cleanupVisFn) {
+          cleanupVisFn();
+          cleanupVisFn = null;
+        }
+      };
+
+      const startFrameByFrame = (effDelay: number, effDuration: number) => {
+        if (cancelled) return;
+        fallbackReasonRef.current = 'none';
+
+        const beginLoop = () => {
+          if (cancelled) return;
+          camActiveRef.current = true;
+          cache.beginTransitionTracking();
+          stage?.classList.add('cam-on');
+          let startTime = performance.now();
+          let hiddenAt: number | null = null;
+          let finished = false;
+
+          const finishCamera = () => {
+            if (finished) return;
+            finished = true;
+            camActiveRef.current = false;
             camRafRef.current = null;
-            if (hiddenAt === null) hiddenAt = now;
-            return;
-          }
+            if (cleanupVisFn) {
+              cleanupVisFn();
+              cleanupVisFn = null;
+            }
+            markCameraTransitionPlayed();
+            if (plateS2) {
+              plateS2.style.opacity = forward ? '1' : '0';
+            }
+            if (!forward) {
+              stage?.classList.remove('cam-on');
+            }
+            cache.releaseBitmapsExceptCurrent();
+          };
 
-          const x = clamp((now - startTime) / duration, 0, 1);
-          const eased = easeOutCubic(x);
-          const p = forward ? eased : 1 - eased;
-          cache.scrub(p);
-
-          if (x < 1) {
-            camRafRef.current = requestAnimationFrame(tick);
-          } else {
-            finishCamera();
-          }
-        };
-
-        const onVisibility = () => {
-          if (finished) return;
-          if (document.hidden) {
-            if (camRafRef.current !== null) {
-              cancelAnimationFrame(camRafRef.current);
+          const tick = (now: number) => {
+            if (finished || cancelled) return;
+            if (document.hidden) {
               camRafRef.current = null;
+              if (hiddenAt === null) hiddenAt = now;
+              return;
             }
-            if (hiddenAt === null) hiddenAt = performance.now();
-          } else if (hiddenAt !== null) {
-            startTime += performance.now() - hiddenAt;
-            hiddenAt = null;
-            if (camRafRef.current === null) {
+
+            const x = clamp((now - startTime) / effDuration, 0, 1);
+            const eased = easeOutCubic(x);
+            const p = forward ? eased : 1 - eased;
+            cache.scrub(p);
+
+            if (x < 1) {
               camRafRef.current = requestAnimationFrame(tick);
+            } else {
+              finishCamera();
             }
-          }
+          };
+
+          const onVisibility = () => {
+            if (finished || cancelled) return;
+            if (document.hidden) {
+              if (camRafRef.current !== null) {
+                cancelAnimationFrame(camRafRef.current);
+                camRafRef.current = null;
+              }
+              if (hiddenAt === null) hiddenAt = performance.now();
+            } else if (hiddenAt !== null) {
+              startTime += performance.now() - hiddenAt;
+              hiddenAt = null;
+              if (camRafRef.current === null) {
+                camRafRef.current = requestAnimationFrame(tick);
+              }
+            }
+          };
+
+          cleanupVisFn = () => {
+            document.removeEventListener('visibilitychange', onVisibility);
+          };
+
+          document.addEventListener('visibilitychange', onVisibility);
+          camRafRef.current = requestAnimationFrame(tick);
         };
 
-        const cleanupVis = () => {
-          document.removeEventListener('visibilitychange', onVisibility);
-        };
+        if (effDelay <= 0) {
+          beginLoop();
+        } else {
+          startTimer = window.setTimeout(() => {
+            startTimer = null;
+            beginLoop();
+          }, effDelay);
+          timersRef.current.push(startTimer);
+        }
+      };
 
-        camCleanupRef.current = () => {
-          finished = true;
-          cleanupVis();
-        };
+      if (cache.isReady()) {
+        startFrameByFrame(delay, duration);
+        return;
+      }
 
-        document.addEventListener('visibilitychange', onVisibility);
-        camRafRef.current = requestAnimationFrame(tick);
-      }, delay);
-
-      timersRef.current.push(startTimer);
+      const invokedAt = performance.now();
+      void cache.waitUntilReady(600).then((ready) => {
+        if (cancelled) return;
+        const elapsed = performance.now() - invokedAt;
+        if (ready && cache.isReady()) {
+          const remainingDelay = Math.max(0, delay - elapsed);
+          const effectiveDuration =
+            elapsed <= delay
+              ? duration
+              : Math.max(900, duration - (elapsed - delay));
+          startFrameByFrame(remainingDelay, effectiveDuration);
+        } else {
+          fallbackReasonRef.current = 'not-ready';
+          const effectiveCrossfadeDur = Math.max(
+            400,
+            duration - Math.max(0, elapsed - delay)
+          );
+          runCrossfade(0, effectiveCrossfadeDur);
+        }
+      });
     },
     [trackAnim]
   );
@@ -488,7 +572,6 @@ export default function App() {
       fgRect && wordRect ? Math.max(120, Math.round(fgRect.bottom - wordRect.top + 8)) : 400;
 
     commitAndCancelRunning();
-    cameraCacheRef.current?.setEncodingPaused(true);
     const stage = stageRef.current;
     stage?.classList.remove('is-s2');
     stage?.classList.add('is-animating');
@@ -619,12 +702,6 @@ export default function App() {
         ...s2CardRefs.current,
       ]);
       lockedRef.current = false;
-      const resumeTimer = window.setTimeout(() => {
-        if (!lockedRef.current && window.scrollY <= 16) {
-          cameraCacheRef.current?.setEncodingPaused(false);
-        }
-      }, 900);
-      timersRef.current.push(resumeTimer);
     }, 2300);
 
     timersRef.current.push(finishTimer);
@@ -678,7 +755,6 @@ export default function App() {
     }
 
     commitAndCancelRunning();
-    cameraCacheRef.current?.setEncodingPaused(true);
     stage?.classList.remove('is-s2');
     stage?.classList.add('is-animating');
     if (s2SectionRef.current) {
@@ -745,12 +821,6 @@ export default function App() {
         ...s2CardRefs.current,
       ]);
       lockedRef.current = false;
-      const resumeTimer = window.setTimeout(() => {
-        if (!lockedRef.current && window.scrollY <= 16) {
-          cameraCacheRef.current?.setEncodingPaused(false);
-        }
-      }, 600);
-      timersRef.current.push(resumeTimer);
     }, 2300);
 
     timersRef.current.push(finishTimer);
@@ -775,69 +845,16 @@ export default function App() {
 
     let disposed = false;
     let started = false;
-    let preloadTriggered = false;
-    let idleId: number | null = null;
-    let idleFallbackTimer: number | null = null;
     let stopWatchdog: () => void = () => undefined;
 
     const cache = new CameraFrameCache();
     cache.attachCanvas(camCanvasRef.current);
     cameraCacheRef.current = cache;
 
-    let preloadDelayTimer: number | null = null;
-
-    const cleanupPreloadTriggers = () => {
-      window.removeEventListener('pointerdown', triggerPreload);
-      window.removeEventListener('wheel', triggerPreload);
-      window.removeEventListener('touchstart', triggerPreload);
-      window.removeEventListener('keydown', triggerPreload);
-      if (preloadDelayTimer !== null) {
-        window.clearTimeout(preloadDelayTimer);
-        preloadDelayTimer = null;
-      }
-      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleId);
-        idleId = null;
-      }
-      if (idleFallbackTimer !== null) {
-        window.clearTimeout(idleFallbackTimer);
-        idleFallbackTimer = null;
-      }
-    };
-
-    const triggerPreload = () => {
-      if (preloadTriggered || disposed || isCameraDisabled()) return;
-      preloadTriggered = true;
-      cleanupPreloadTriggers();
+    // Start MP4 preload immediately on app init in parallel with hero plate/mounds decode
+    if (!prefersReduced && !isExplicitLowTier()) {
       void cache.preload(ASSETS.cameraVideo);
-    };
-
-    const armCameraPreload = () => {
-      if (disposed || prefersReduced || autostart || preloadTriggered || isCameraDisabled()) {
-        return;
-      }
-      window.addEventListener('pointerdown', triggerPreload, { once: true, passive: true });
-      window.addEventListener('wheel', triggerPreload, { once: true, passive: true });
-      window.addEventListener('touchstart', triggerPreload, { once: true, passive: true });
-      window.addEventListener('keydown', triggerPreload, { once: true, passive: true });
-
-      // Wait until all hero entrance animations settle before idle preloading
-      preloadDelayTimer = window.setTimeout(() => {
-        preloadDelayTimer = null;
-        if (disposed || preloadTriggered) return;
-        if (typeof window.requestIdleCallback === 'function') {
-          idleId = window.requestIdleCallback(
-            () => {
-              idleId = null;
-              triggerPreload();
-            },
-            { timeout: 1200 }
-          );
-        } else {
-          idleFallbackTimer = window.setTimeout(triggerPreload, 400);
-        }
-      }, 1400);
-    };
+    }
 
     const decodeImg = (img: HTMLImageElement | null) =>
       img?.decode ? img.decode().catch(() => undefined) : Promise.resolve();
@@ -846,7 +863,7 @@ export default function App() {
       if (disposed) return;
       stopWatchdog = startFpsWatchdog();
       void decodeImg(plateS2Ref.current);
-      armCameraPreload();
+      cache.allowPass2();
     };
 
     const startIntro = () => {
@@ -910,7 +927,6 @@ export default function App() {
     return () => {
       disposed = true;
       stopWatchdog();
-      cleanupPreloadTriggers();
       clearTimers();
       cache.destroy();
       document.documentElement.classList.remove('has-modal');
@@ -955,7 +971,6 @@ export default function App() {
     if (sceneState !== 's2') return;
 
     let rafId: number | null = null;
-    let scrollIdleTimer: number | null = null;
     let lastProgress = -1;
     let lastStageScrolled: boolean | null = null;
     let lastStageCovered: boolean | null = null;
@@ -994,24 +1009,9 @@ export default function App() {
         lastHintHidden = hintHidden;
         setIsScrollHintHidden(hintHidden);
       }
-
-      if (y > 16) {
-        cameraCacheRef.current?.setEncodingPaused(true);
-      }
     };
 
     const onScroll = () => {
-      cameraCacheRef.current?.setEncodingPaused(true);
-      if (scrollIdleTimer !== null) {
-        window.clearTimeout(scrollIdleTimer);
-      }
-      scrollIdleTimer = window.setTimeout(() => {
-        scrollIdleTimer = null;
-        if (!lockedRef.current && window.scrollY <= 16) {
-          cameraCacheRef.current?.setEncodingPaused(false);
-        }
-      }, 400);
-
       if (rafId === null) {
         rafId = window.requestAnimationFrame(syncScroll);
       }
@@ -1022,12 +1022,6 @@ export default function App() {
     return () => {
       window.removeEventListener('scroll', onScroll);
       stageRef.current?.classList.remove('is-page-covered');
-      if (!lockedRef.current) {
-        cameraCacheRef.current?.setEncodingPaused(false);
-      }
-      if (scrollIdleTimer !== null) {
-        window.clearTimeout(scrollIdleTimer);
-      }
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
       }
@@ -1489,6 +1483,16 @@ export default function App() {
           getCameraActive={() =>
             !isRm && Boolean(cameraCacheRef.current?.isCameraActive())
           }
+        />
+      )}
+
+      {camDebugEnabled && (
+        <CamDebugOverlay
+          getState={() => ({
+            cacheDebug: cameraCacheRef.current?.getDebugInfo() ?? null,
+            camActive: camActiveRef.current,
+            fallbackReason: fallbackReasonRef.current,
+          })}
         />
       )}
 
