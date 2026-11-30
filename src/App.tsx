@@ -56,6 +56,7 @@ export default function App() {
   } | null>(null);
   const [bookingOpen, setBookingOpen] = useState<boolean>(false);
   const [bookingServiceId, setBookingServiceId] = useState<string | undefined>(undefined);
+  const [moundsLoaded, setMoundsLoaded] = useState<boolean>(false);
   const [perfHudEnabled] = useState<boolean>(() => isPerfHudEnabled());
   const [camDebugEnabled] = useState<boolean>(() => isCamDebugEnabled());
 
@@ -404,6 +405,25 @@ export default function App() {
         runCrossfade(delay, duration);
         return;
       }
+
+      const navConn = (
+        navigator as Navigator & {
+          connection?: { saveData?: boolean; effectiveType?: string };
+        }
+      ).connection;
+      const skipVideoPreload =
+        Boolean(navConn?.saveData) ||
+        navConn?.effectiveType === '2g' ||
+        navConn?.effectiveType === 'slow-2g';
+
+      if (skipVideoPreload) {
+        fallbackReasonRef.current = 'tier-low';
+        runCrossfade(delay, duration);
+        return;
+      }
+
+      // Ensure video load starts if user scrolls before post-intro idle callback runs
+      void cache.preload(ASSETS.cameraVideo);
 
       let cancelled = false;
       let startTimer: number | null = null;
@@ -833,12 +853,22 @@ export default function App() {
     trackAnim,
   ]);
 
-  // Initial load sequence + mounds decode + post-intro watchdog + camera cache preload
+  // Initial load sequence + deferred mounds/video preload + post-intro watchdog
   useEffect(() => {
     const prefersReduced =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const params = new URLSearchParams(window.location.search);
     const autostart = params.get('autostart') === '1';
+
+    const navConn = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    const skipVideoPreload =
+      Boolean(navConn?.saveData) ||
+      navConn?.effectiveType === '2g' ||
+      navConn?.effectiveType === 'slow-2g';
 
     reducedMotionRef.current = prefersReduced;
     setIsRm(prefersReduced);
@@ -846,29 +876,50 @@ export default function App() {
     let disposed = false;
     let started = false;
     let stopWatchdog: () => void = () => undefined;
+    let idleCallbackId: number | null = null;
+    let idleTimeoutId: number | null = null;
 
     const cache = new CameraFrameCache();
     cache.attachCanvas(camCanvasRef.current);
     cameraCacheRef.current = cache;
 
-    // Start MP4 preload immediately on app init in parallel with hero plate/mounds decode
-    if (!prefersReduced && !isExplicitLowTier()) {
-      void cache.preload(ASSETS.cameraVideo);
-    }
-
     const decodeImg = (img: HTMLImageElement | null) =>
       img?.decode ? img.decode().catch(() => undefined) : Promise.resolve();
+
+    const scheduleVideoPreload = () => {
+      if (disposed || prefersReduced || isExplicitLowTier() || skipVideoPreload) {
+        return;
+      }
+      const triggerPreload = () => {
+        if (!disposed) {
+          void cache.preload(ASSETS.cameraVideo);
+        }
+      };
+      const win = window as Window & {
+        requestIdleCallback?: (
+          cb: () => void,
+          opts?: { timeout: number }
+        ) => number;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        idleCallbackId = win.requestIdleCallback(triggerPreload, { timeout: 1500 });
+      } else {
+        idleTimeoutId = window.setTimeout(triggerPreload, 1500);
+      }
+    };
 
     const startPostHeroWatchdog = () => {
       if (disposed) return;
       stopWatchdog = startFpsWatchdog();
       void decodeImg(plateS2Ref.current);
       cache.allowPass2();
+      scheduleVideoPreload();
     };
 
     const startIntro = () => {
       if (started || disposed) return;
       started = true;
+      setMoundsLoaded(true);
       setIsPre(false);
       stageRef.current?.classList.remove('pre');
 
@@ -904,16 +955,10 @@ export default function App() {
     if (prefersReduced || autostart) {
       startIntro();
     } else {
-      const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
       const heroDecode = decodeImg(plateH1Ref.current);
-      const moundsPromise = Promise.all([
-        decodeImg(moundLRef.current),
-        decodeImg(moundRRef.current),
-      ]);
+      const failsafe = window.setTimeout(startIntro, 800);
 
-      const failsafe = window.setTimeout(startIntro, 2500);
-
-      Promise.all([fontsReady, heroDecode, moundsPromise]).then(() => {
+      heroDecode.then(() => {
         if (disposed || started) return;
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
@@ -927,22 +972,20 @@ export default function App() {
     return () => {
       disposed = true;
       stopWatchdog();
+      if (idleCallbackId !== null) {
+        const win = window as Window & {
+          cancelIdleCallback?: (id: number) => void;
+        };
+        win.cancelIdleCallback?.(idleCallbackId);
+      }
+      if (idleTimeoutId !== null) {
+        window.clearTimeout(idleTimeoutId);
+      }
       clearTimers();
       cache.destroy();
       document.documentElement.classList.remove('has-modal');
     };
   }, [clearTimers, runHeroEntrance]);
-
-  // Preload s2 card photos without blocking initial hero load
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      SECTION2_COPY.cards.forEach((card) => {
-        const img = new Image();
-        img.src = card.image;
-      });
-    }, 1800);
-    return () => window.clearTimeout(id);
-  }, []);
 
   // Lock document scroll in h1, unlock native scroll in s2
   useEffect(() => {
@@ -1197,33 +1240,47 @@ export default function App() {
         data-testid="stage"
         data-state={sceneState}
       >
-        <img
-          ref={plateH1Ref}
-          className="plate plate-h1"
-          src={ASSETS.heroPlate}
-          srcSet={ASSETS.heroPlateSrcSet}
-          sizes="100vw"
-          width={1440}
-          height={806}
-          alt="Кам’яне подвір’я кузні з залізною брамою та жаровнями"
-          fetchPriority="high"
-          decoding="async"
-          crossOrigin="anonymous"
-        />
+        <picture>
+          <source
+            type="image/avif"
+            srcSet={ASSETS.heroPlateAvifSrcSet}
+            sizes="100vw"
+          />
+          <img
+            ref={plateH1Ref}
+            className="plate plate-h1"
+            src={ASSETS.heroPlate}
+            srcSet={ASSETS.heroPlateSrcSet}
+            sizes="100vw"
+            width={1440}
+            height={806}
+            alt="Кам’яне подвір’я кузні з залізною брамою та жаровнями"
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+          />
+        </picture>
 
-        <img
-          ref={plateS2Ref}
-          className="plate plate-s2"
-          src={ASSETS.section2Plate}
-          srcSet={ASSETS.section2PlateSrcSet}
-          sizes="100vw"
-          width={1440}
-          height={806}
-          alt="Тричвертний ракурс подвір’я та глибинних залів кузні"
-          fetchPriority="low"
-          decoding="async"
-          crossOrigin="anonymous"
-        />
+        <picture>
+          <source
+            type="image/avif"
+            srcSet={ASSETS.section2PlateAvifSrcSet}
+            sizes="100vw"
+          />
+          <img
+            ref={plateS2Ref}
+            className="plate plate-s2"
+            src={ASSETS.section2Plate}
+            srcSet={ASSETS.section2PlateSrcSet}
+            sizes="100vw"
+            width={1440}
+            height={806}
+            alt="Тричвертний ракурс подвір’я та глибинних залів кузні"
+            loading="lazy"
+            fetchPriority="low"
+            decoding="async"
+          />
+        </picture>
 
         <canvas
           ref={camCanvasRef}
@@ -1254,24 +1311,22 @@ export default function App() {
           <img
             ref={moundLRef}
             className="mounds mound-l"
-            src={ASSETS.moundsCutout}
+            src={moundsLoaded ? ASSETS.moundsCutout : undefined}
             width={1344}
             height={752}
             decoding="async"
-            fetchPriority="high"
+            fetchPriority="low"
             alt=""
-            crossOrigin="anonymous"
           />
           <img
             ref={moundRRef}
             className="mounds mound-r"
-            src={ASSETS.moundsCutout}
+            src={moundsLoaded ? ASSETS.moundsCutout : undefined}
             width={1344}
             height={752}
             decoding="async"
-            fetchPriority="high"
+            fetchPriority="low"
             alt=""
-            crossOrigin="anonymous"
           />
         </div>
 
@@ -1387,12 +1442,16 @@ export default function App() {
                   handleOpenDetail(SECTION2_COPY.cards, idx, e.currentTarget);
                 }}
               >
-                <span
+                <img
                   className="card-img"
-                  style={{
-                    backgroundImage: `url("${card.image}")`,
-                    backgroundPosition: card.focus,
-                  }}
+                  src={card.image}
+                  alt=""
+                  width={card.width}
+                  height={card.height}
+                  loading="lazy"
+                  decoding="async"
+                  fetchPriority="low"
+                  style={{ objectPosition: card.focus }}
                 />
                 <span className="card-grad" />
                 <span className="card-label">{card.label}</span>

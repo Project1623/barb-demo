@@ -1,18 +1,17 @@
-const HERO_PLATE_BASE =
-  'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261123_061107_c3030a30-c49e-4b74-be3f-c8a0750c193b.png';
-const SECTION2_PLATE_BASE =
-  'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261123_061140_af2262a5-c52c-472a-be3c-ccfbdf621c3a.png';
-
 export const ASSETS = {
-  heroPlate: `${HERO_PLATE_BASE}&w=1440&q=88`,
-  heroPlateSrcSet: `${HERO_PLATE_BASE}&w=900&q=86 900w, ${HERO_PLATE_BASE}&w=1440&q=88 1440w, ${HERO_PLATE_BASE}&w=1920&q=88 1920w`,
-  section2Plate: `${SECTION2_PLATE_BASE}&w=1440&q=88`,
-  section2PlateSrcSet: `${SECTION2_PLATE_BASE}&w=900&q=86 900w, ${SECTION2_PLATE_BASE}&w=1440&q=88 1440w, ${SECTION2_PLATE_BASE}&w=1920&q=88 1920w`,
+  heroPlate: './images/hero-plate-1440.webp',
+  heroPlateSrcSet:
+    './images/hero-plate-480.webp 480w, ./images/hero-plate-768.webp 768w, ./images/hero-plate-1080.webp 1080w, ./images/hero-plate-1440.webp 1440w, ./images/hero-plate-1920.webp 1920w',
+  heroPlateAvifSrcSet:
+    './images/hero-plate-480.avif 480w, ./images/hero-plate-768.avif 768w, ./images/hero-plate-1080.avif 1080w, ./images/hero-plate-1440.avif 1440w, ./images/hero-plate-1920.avif 1920w',
+  section2Plate: './images/s2-plate-1440.webp',
+  section2PlateSrcSet:
+    './images/s2-plate-480.webp 480w, ./images/s2-plate-768.webp 768w, ./images/s2-plate-1080.webp 1080w, ./images/s2-plate-1440.webp 1440w, ./images/s2-plate-1920.webp 1920w',
+  section2PlateAvifSrcSet:
+    './images/s2-plate-480.avif 480w, ./images/s2-plate-768.avif 768w, ./images/s2-plate-1080.avif 1080w, ./images/s2-plate-1440.avif 1440w, ./images/s2-plate-1920.avif 1920w',
   moundsCutout: './images/mounds-clean.webp',
-  cardSheet:
-    'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261123_061140_b66e0e91-d128-4f2f-9076-3a6fee12924e.png&w=1024&q=85',
-  cameraVideo:
-    'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261123_061238_19527355-b1cd-46dc-b72e-6eb7e0efd788.mp4',
+  cardSheet: './images/card-sheet.webp',
+  cameraVideo: './video/camera.mp4',
 } as const;
 
 export interface NavChapter {
@@ -122,6 +121,8 @@ export interface DetailItem {
 export interface Section2Card extends DetailItem {
   label: string;
   ariaLabel: string;
+  width: number;
+  height: number;
   focus: string;
   alt: string;
   subtitle: string;
@@ -139,7 +140,9 @@ export const SECTION2_COPY = {
       id: 'forge-hall',
       label: 'Стрижки',
       ariaLabel: 'Дослідити Стрижки',
-      image: './images/cards/strizhky.jpg',
+      image: './images/cards/strizhky.webp',
+      width: 683,
+      height: 1024,
       focus: '50% 45%',
       alt: 'Барбер робить чоловічу стрижку машинкою',
       title: 'Класичні та сучасні стрижки',
@@ -169,7 +172,9 @@ export const SECTION2_COPY = {
       id: 'workshop',
       label: 'Гоління',
       ariaLabel: 'Дослідити Гоління',
-      image: './images/cards/holinnya.jpg',
+      image: './images/cards/holinnya.webp',
+      width: 680,
+      height: 1024,
       focus: '50% 45%',
       alt: 'Гоління бороди небезпечною бритвою у темному барбершопі',
       title: 'Королівське гоління і борода',
@@ -199,7 +204,9 @@ export const SECTION2_COPY = {
       id: 'anvil',
       label: 'Барбери',
       ariaLabel: 'Дослідити Барбери',
-      image: './images/cards/barbery.jpg',
+      image: './images/cards/barbery.webp',
+      width: 900,
+      height: 601,
       focus: '50% 40%',
       alt: 'Барбер із ножицями та гребінцем у руках',
       title: 'Майстри барбершопу КУЗНЯ',
@@ -274,7 +281,7 @@ export const PAGE_CONTENT = {
         duration: '60 хв',
         price: '650 ₴',
         image:
-          'https://images.unsplash.com/photo-1622296089863-eb7fc530daa8?auto=format&fit=crop&w=1200&q=80',
+          './images/photos/fade-cut.webp',
         detailKicker: 'Послуги · Стрижка',
         detailTitle: 'Чоловіча стрижка ножицями й машинкою',
         detailBody:
@@ -297,7 +304,7 @@ export const PAGE_CONTENT = {
         duration: '40 хв',
         price: '450 ₴',
         image:
-          'https://images.pexels.com/photos/1319460/pexels-photo-1319460.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          './images/photos/clipper-cut.webp',
         detailKicker: 'Послуги · Машинка',
         detailTitle: 'Стрижка машинкою з окантовкою',
         detailBody:
@@ -320,7 +327,7 @@ export const PAGE_CONTENT = {
         duration: '30 хв',
         price: '400 ₴',
         image:
-          'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=80',
+          './images/photos/beard-trim.webp',
         detailKicker: 'Послуги · Борода',
         detailTitle: 'Моделювання та геометрія бороди',
         detailBody:
@@ -343,7 +350,7 @@ export const PAGE_CONTENT = {
         duration: '45 хв',
         price: '550 ₴',
         image:
-          'https://images.unsplash.com/photo-1517832606299-7ae9b720a186?auto=format&fit=crop&w=1200&q=80',
+          './images/photos/royal-shave.webp',
         detailKicker: 'Послуги · Ритуал',
         detailTitle: 'Королівське гоління небезпечною бритвою',
         detailBody:
@@ -366,7 +373,7 @@ export const PAGE_CONTENT = {
         duration: '90 хв',
         price: '950 ₴',
         image:
-          'https://images.pexels.com/photos/3998427/pexels-photo-3998427.jpeg?auto=compress&cs=tinysrgb&w=900',
+          './images/photos/koval.webp',
         detailKicker: 'Послуги · Комплекс',
         detailTitle: 'Повний комплекс: стрижка та борода',
         detailBody:
@@ -389,7 +396,7 @@ export const PAGE_CONTENT = {
         duration: '40 хв',
         price: '400 ₴',
         image:
-          'https://images.pexels.com/photos/1805600/pexels-photo-1805600.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          './images/photos/kids-cut.webp',
         detailKicker: 'Послуги · До 12 років',
         detailTitle: 'Дитяча стрижка без поспіху',
         detailBody:
@@ -412,7 +419,7 @@ export const PAGE_CONTENT = {
         duration: '30 хв',
         price: '500 ₴',
         image:
-          'https://images.pexels.com/photos/2076930/pexels-photo-2076930.jpeg?auto=compress&cs=tinysrgb&w=900',
+          './images/photos/lysenko.webp',
         detailKicker: 'Послуги · Тонування',
         detailTitle: 'Природний камуфляж сивини',
         detailBody:
@@ -435,7 +442,7 @@ export const PAGE_CONTENT = {
         duration: '20 хв',
         price: '350 ₴',
         image:
-          'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1200&q=80',
+          './images/photos/face-care.webp',
         detailKicker: 'Послуги · Догляд',
         detailTitle: 'Комплексне очищення шкіри обличчя',
         detailBody:
@@ -465,9 +472,9 @@ export const PAGE_CONTENT = {
         experience: '9 років досвіду',
         specialty: 'Класика і фейд',
         imageUrl:
-          'https://images.pexels.com/photos/3998427/pexels-photo-3998427.jpeg?auto=compress&cs=tinysrgb&w=720',
+          './images/photos/koval.webp',
         image:
-          'https://images.pexels.com/photos/3998427/pexels-photo-3998427.jpeg?auto=compress&cs=tinysrgb&w=900',
+          './images/photos/koval.webp',
         imageAlt: 'Олександр Коваль — Засновник, Класика і фейд',
         detailKicker: 'Засновник · 9 років досвіду',
         detailTitle: 'Олександр Коваль',
@@ -491,9 +498,9 @@ export const PAGE_CONTENT = {
         experience: '6 років досвіду',
         specialty: 'Борода і гоління',
         imageUrl:
-          'https://images.pexels.com/photos/2076930/pexels-photo-2076930.jpeg?auto=compress&cs=tinysrgb&w=720',
+          './images/photos/lysenko.webp',
         image:
-          'https://images.pexels.com/photos/2076930/pexels-photo-2076930.jpeg?auto=compress&cs=tinysrgb&w=900',
+          './images/photos/lysenko.webp',
         imageAlt: 'Дмитро Лисенко — Барбер, Борода і гоління',
         detailKicker: 'Барбер · 6 років досвіду',
         detailTitle: 'Дмитро Лисенко',
@@ -517,9 +524,9 @@ export const PAGE_CONTENT = {
         experience: '4 роки досвіду',
         specialty: 'Текстура і модерн',
         imageUrl:
-          'https://images.unsplash.com/photo-1593702288056-7927b442d0fa?auto=format&fit=crop&w=720&q=80',
+          './images/photos/melnyk.webp',
         image:
-          'https://images.unsplash.com/photo-1593702288056-7927b442d0fa?auto=format&fit=crop&w=900&q=80',
+          './images/photos/melnyk.webp',
         imageAlt: 'Ігор Мельник — Барбер, Текстура і модерн',
         detailKicker: 'Барбер · 4 роки досвіду',
         detailTitle: 'Ігор Мельник',
@@ -547,9 +554,9 @@ export const PAGE_CONTENT = {
         title: 'Фейд',
         caption: 'Плавний перехід і чіткий силует скронь',
         imageUrl:
-          'https://images.unsplash.com/photo-1622296089863-eb7fc530daa8?auto=format&fit=crop&w=640&q=80',
+          './images/photos/fade-cut.webp',
         image:
-          'https://images.unsplash.com/photo-1622296089863-eb7fc530daa8?auto=format&fit=crop&w=1200&q=80',
+          './images/photos/fade-cut.webp',
         imageAlt: 'Фейд — плавний перехід і чіткий силует скронь',
         detailKicker: 'Роботи · Фейд',
         detailTitle: 'Середній фейд із плавним зведенням',
@@ -570,9 +577,9 @@ export const PAGE_CONTENT = {
         title: 'Борода',
         caption: 'Збалансована довжина та геометрія контурів',
         imageUrl:
-          'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=640&q=80',
+          './images/photos/beard-trim.webp',
         image:
-          'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=80',
+          './images/photos/beard-trim.webp',
         imageAlt: 'Борода — збалансована довжина та геометрія контурів',
         detailKicker: 'Роботи · Борода',
         detailTitle: 'Чітка геометрія бороди й вилиць',
@@ -593,9 +600,9 @@ export const PAGE_CONTENT = {
         title: 'Гоління',
         caption: 'Гарячі рушники та чистий контур вилиць',
         imageUrl:
-          'https://images.unsplash.com/photo-1517832606299-7ae9b720a186?auto=format&fit=crop&w=640&q=80',
+          './images/photos/royal-shave.webp',
         image:
-          'https://images.unsplash.com/photo-1517832606299-7ae9b720a186?auto=format&fit=crop&w=1200&q=80',
+          './images/photos/royal-shave.webp',
         imageAlt: 'Гоління — гарячі рушники та чистий контур вилиць',
         detailKicker: 'Роботи · Ритуал',
         detailTitle: 'Класичне гоління гарячим рушником',
@@ -616,9 +623,9 @@ export const PAGE_CONTENT = {
         title: 'Інструменти',
         caption: 'Холодна сталь, ножиці та точні леза',
         imageUrl:
-          'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=640&q=80',
+          './images/photos/face-care.webp',
         image:
-          'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1200&q=80',
+          './images/photos/face-care.webp',
         imageAlt: 'Інструменти — холодна сталь, ножиці та точні леза',
         detailKicker: 'Роботи · Сталь',
         detailTitle: 'Точні інструменти та стерильний стандарт',
@@ -639,9 +646,9 @@ export const PAGE_CONTENT = {
         title: 'Деталі',
         caption: 'Охайне окантування й увага до кожної лінії',
         imageUrl:
-          'https://images.pexels.com/photos/1319460/pexels-photo-1319460.jpeg?auto=compress&cs=tinysrgb&w=640',
+          './images/photos/clipper-cut.webp',
         image:
-          'https://images.pexels.com/photos/1319460/pexels-photo-1319460.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          './images/photos/clipper-cut.webp',
         imageAlt: 'Деталі — охайне окантування й увага до кожної лінії',
         detailKicker: 'Роботи · Окантування',
         detailTitle: 'Чисті скроні, шия та деталі контуру',
@@ -662,9 +669,9 @@ export const PAGE_CONTENT = {
         title: 'Точність',
         caption: 'Точний зріз ножицями і природна текстура',
         imageUrl:
-          'https://images.pexels.com/photos/1805600/pexels-photo-1805600.jpeg?auto=compress&cs=tinysrgb&w=640',
+          './images/photos/kids-cut.webp',
         image:
-          'https://images.pexels.com/photos/1805600/pexels-photo-1805600.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          './images/photos/kids-cut.webp',
         imageAlt: 'Точність — точний зріз ножицями і природна текстура',
         detailKicker: 'Роботи · Ножиці',
         detailTitle: 'Текстура та об’єм ножицями',

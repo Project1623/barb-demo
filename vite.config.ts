@@ -10,6 +10,16 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'non-blocking-css',
+        apply: 'build',
+        transformIndexHtml(html: string): string {
+          return html.replace(
+            /<link rel="stylesheet"([^>]*?)href="([^"]+)"([^>]*?)>/g,
+            '<link rel="stylesheet"$1href="$2"$3 media="print" onload="this.media=\'all\'">\n    <noscript><link rel="stylesheet"$1href="$2"$3></noscript>'
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

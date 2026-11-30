@@ -263,7 +263,9 @@ const PageScrollSections: React.FC<PageScrollSectionsProps> = React.memo(({
                     alt={barber.imageAlt}
                     width={900}
                     height={1200}
+                    loading="lazy"
                     decoding="async"
+                    fetchPriority="low"
                     className="page-card-img"
                   />
                   <span className="page-card-grad" aria-hidden="true" />

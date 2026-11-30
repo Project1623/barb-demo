@@ -1,22 +1,5 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: "Archivo Wide";
-  src: url("https://fonts.gstatic.com/s/archivo/v25/k3kQo8UDI-1M0wlSfdnoLg.woff2")
-    format("woff2");
-  font-weight: 300 600;
-  font-stretch: 62% 125%;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Onest";
-  src: url("https://fonts.gstatic.com/s/onest/v11/gNMKW3F-SZuj7xmf-HY.woff2")
-    format("woff2");
-  font-weight: 400 500;
-  font-display: swap;
-}
-
 :root {
   --deep: #121110;
   --dark: #1f1815;
@@ -141,6 +124,10 @@ button {
 .stage.is-animating .s2-el {
   will-change: transform, opacity;
   backface-visibility: hidden;
+}
+
+picture {
+  display: contents;
 }
 
 .plate,
@@ -748,9 +735,11 @@ button {
 .card-img {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-position: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
   filter: saturate(0.92) brightness(0.9) contrast(1.05);
   transition: transform 0.9s var(--ease-out), filter 0.5s var(--ease-out);
   will-change: transform;
