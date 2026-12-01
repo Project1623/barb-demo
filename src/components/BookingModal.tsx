@@ -4,6 +4,7 @@ import { PAGE_CONTENT } from '../data/content';
 import {
   BOOKING_TIME_SLOTS,
   BookingErrors,
+  BookingFormValues,
   getTodayIsoDate,
   validateBookingStep1,
   validateBookingStep2,
@@ -16,75 +17,52 @@ interface BookingModalProps {
 }
 
 type BookingStep = 1 | 2 | 'success';
-
 const EASE_APPLE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const emptyForm = (serviceId = 'haircut'): BookingFormValues => ({
+  serviceId,
+  barberId: 'any',
+  date: '',
+  time: '',
+  name: '',
+  phone: '',
+  consent: false,
+});
 
-export const BookingModal: React.FC<BookingModalProps> = ({
-  isOpen,
-  initialServiceId,
-  onClose,
-}) => {
-  const prefersReducedMotion = useReducedMotion();
-  const titleId = useId();
-  const serviceGroupLabelId = useId();
-  const barberGroupLabelId = useId();
-  const timeGroupLabelId = useId();
-  const dateInputId = useId();
-  const nameInputId = useId();
-  const phoneInputId = useId();
-  const consentInputId = useId();
-
+export const BookingModal: React.FC<BookingModalProps> = ({ isOpen, initialServiceId, onClose }) => {
+  const rm = useReducedMotion();
+  const baseId = useId();
+  const idFor = (k: string) => `${baseId}-${k}`;
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   const todayIso = useMemo(() => getTodayIsoDate(), []);
-
   const [step, setStep] = useState<BookingStep>(1);
-  const [serviceId, setServiceId] = useState<string>(initialServiceId ?? 'haircut');
-  const [barberId, setBarberId] = useState<string>('any');
-  const [date, setDate] = useState<string>('');
-  const [time, setTime] = useState<string>('');
-  const [name, setName] = useState<string>('');
-  const [phone, setPhone] = useState<string>('');
-  const [consent, setConsent] = useState<boolean>(false);
+  const [form, setForm] = useState<BookingFormValues>(() => emptyForm(initialServiceId));
   const [errors, setErrors] = useState<BookingErrors>({});
 
   const barberOptions = useMemo(
     () => [
-      ...PAGE_CONTENT.barbers.items.map((item) => ({
-        id: item.id,
-        name: item.name,
-        meta: item.specialty,
-      })),
-      {
-        id: 'any',
-        name: 'Будь-який',
-        meta: 'Перший вільний майстер',
-      },
+      ...PAGE_CONTENT.barbers.items.map((b) => ({ id: b.id, name: b.name, meta: b.specialty })),
+      { id: 'any', name: 'Будь-який', meta: 'Перший вільний майстер' },
     ],
     []
   );
 
+  const setField = <K extends keyof BookingFormValues>(key: K, value: BookingFormValues[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+
   useEffect(() => {
     if (!isOpen) return;
-
     setStep(1);
-    setServiceId(initialServiceId ?? 'haircut');
-    setBarberId('any');
-    setDate('');
-    setTime('');
-    setName('');
-    setPhone('');
-    setConsent(false);
+    setForm(emptyForm(initialServiceId));
     setErrors({});
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
-    const rafId = window.requestAnimationFrame(() => {
-      panelRef.current?.focus({ preventScroll: true });
-    });
+    const rafId = requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }));
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -93,61 +71,39 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         onCloseRef.current();
       }
     };
-
     window.addEventListener('keydown', onKeyDown, true);
-
     return () => {
-      window.cancelAnimationFrame(rafId);
+      cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', onKeyDown, true);
       document.body.style.overflow = prevOverflow;
     };
   }, [isOpen, initialServiceId]);
 
   const selectedService = useMemo(
-    () => PAGE_CONTENT.services.items.find((s) => s.id === serviceId),
-    [serviceId]
+    () => PAGE_CONTENT.services.items.find((s) => s.id === form.serviceId),
+    [form.serviceId]
   );
-
   const selectedBarber = useMemo(
-    () => barberOptions.find((b) => b.id === barberId) ?? barberOptions[barberOptions.length - 1],
-    [barberId, barberOptions]
+    () => barberOptions.find((b) => b.id === form.barberId) ?? barberOptions[barberOptions.length - 1],
+    [form.barberId, barberOptions]
   );
 
-  const handleNextStep = () => {
-    const check = validateBookingStep1({ serviceId });
-    if (!check.valid) {
-      setErrors(check.errors);
-      return;
-    }
+  const handleNext = () => {
+    const check = validateBookingStep1({ serviceId: form.serviceId });
+    if (!check.valid) return setErrors(check.errors);
     setErrors({});
     setStep(2);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const check = validateBookingStep2(
-      {
-        serviceId,
-        barberId,
-        date,
-        time,
-        name,
-        phone,
-        consent,
-      },
-      todayIso
-    );
-
-    if (!check.valid) {
-      setErrors(check.errors);
-      return;
-    }
-
+    const check = validateBookingStep2(form, todayIso);
+    if (!check.valid) return setErrors(check.errors);
     setErrors({});
     setStep('success');
   };
 
-  const stepMotionProps = prefersReducedMotion
+  const stepMotion = rm
     ? {
         initial: { opacity: 0 },
         animate: { opacity: 1, transition: { duration: 0.14 } },
@@ -155,19 +111,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       }
     : {
         initial: { opacity: 0, y: 12 },
-        animate: {
-          opacity: 1,
-          y: 0,
-          transition: { duration: 0.25, ease: EASE_APPLE },
-        },
-        exit: {
-          opacity: 0,
-          y: -8,
-          transition: { duration: 0.16, ease: 'easeIn' as const },
-        },
+        animate: { opacity: 1, y: 0, transition: { duration: 0.25, ease: EASE_APPLE } },
+        exit: { opacity: 0, y: -8, transition: { duration: 0.16, ease: 'easeIn' as const } },
       };
 
-  const progressWidth = step === 1 ? '50%' : '100%';
+  const errMsg = (key: keyof BookingErrors) =>
+    errors[key] ? (
+      <p className="booking-error" role="alert">
+        {errors[key]}
+      </p>
+    ) : null;
 
   return (
     <AnimatePresence>
@@ -177,12 +130,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           className="booking-backdrop"
           data-testid="booking-backdrop"
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: prefersReducedMotion ? 0.14 : 0.24 } }}
-          exit={{ opacity: 0, transition: { duration: prefersReducedMotion ? 0.12 : 0.18, ease: 'easeIn' } }}
+          animate={{ opacity: 1, transition: { duration: rm ? 0.14 : 0.24 } }}
+          exit={{ opacity: 0, transition: { duration: rm ? 0.12 : 0.18, ease: 'easeIn' } }}
           onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              onClose();
-            }
+            if (e.target === e.currentTarget) onClose();
           }}
         >
           <m.div
@@ -191,32 +142,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             data-testid="booking-modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby={titleId}
+            aria-labelledby={idFor('title')}
             tabIndex={-1}
-            initial={
-              prefersReducedMotion
-                ? { opacity: 0 }
-                : { opacity: 0, y: 20, scale: 0.985 }
-            }
+            initial={rm ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.985 }}
             animate={
-              prefersReducedMotion
+              rm
                 ? { opacity: 1, transition: { duration: 0.15 } }
-                : {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    transition: { duration: 0.28, ease: EASE_APPLE },
-                  }
+                : { opacity: 1, y: 0, scale: 1, transition: { duration: 0.28, ease: EASE_APPLE } }
             }
             exit={
-              prefersReducedMotion
+              rm
                 ? { opacity: 0, transition: { duration: 0.12 } }
-                : {
-                    opacity: 0,
-                    y: 14,
-                    scale: 0.99,
-                    transition: { duration: 0.2, ease: 'easeIn' },
-                  }
+                : { opacity: 0, y: 14, scale: 0.99, transition: { duration: 0.2, ease: 'easeIn' } }
             }
           >
             <div className="booking-handle" aria-hidden="true">
@@ -226,43 +163,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <div className="booking-header glass-inner">
               <div className="booking-header-top">
                 <div className="booking-title-group">
-                  {step !== 'success' ? (
-                    <span className="booking-step-label" data-testid="booking-step-label">
-                      Крок {step} з 2
-                    </span>
-                  ) : (
-                    <span className="booking-step-label" data-testid="booking-step-label">
-                      КУЗНЯ · Запис
-                    </span>
-                  )}
-                  <h2 id={titleId} className="booking-title">
-                    {step === 1
-                      ? 'Послуга'
-                      : step === 2
-                      ? 'Час і контакти'
-                      : 'Підтвердження'}
+                  <span className="booking-step-label" data-testid="booking-step-label">
+                    {step !== 'success' ? `Крок ${step} з 2` : 'КУЗНЯ · Запис'}
+                  </span>
+                  <h2 id={idFor('title')} className="booking-title">
+                    {step === 1 ? 'Послуга' : step === 2 ? 'Час і контакти' : 'Підтвердження'}
                   </h2>
                 </div>
-
-                <button
-                  type="button"
-                  className="booking-close"
-                  onClick={onClose}
-                  aria-label="Закрити форму запису"
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2 2L12 12M12 2L2 12"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
+                <button type="button" className="booking-close" onClick={onClose} aria-label="Закрити форму запису">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                    <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                   </svg>
                 </button>
               </div>
@@ -270,10 +180,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               {step !== 'success' && (
                 <div className="booking-progress" aria-hidden="true">
                   <div className="booking-progress-track">
-                    <div
-                      className="booking-progress-fill"
-                      style={{ width: progressWidth }}
-                    />
+                    <div className="booking-progress-fill" style={{ width: step === 1 ? '50%' : '100%' }} />
                   </div>
                   <div className="booking-progress-dots">
                     <span className={`booking-dot ${step >= 1 ? 'is-active' : ''}`} />
@@ -286,103 +193,55 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <div className="booking-body glass-inner">
               <AnimatePresence mode="wait">
                 {step === 1 && (
-                  <m.div
-                    key="booking-step-1"
-                    className="booking-step-content"
-                    {...stepMotionProps}
-                  >
+                  <m.div key="booking-step-1" className="booking-step-content" {...stepMotion}>
                     <div className="booking-field">
-                      <p id={serviceGroupLabelId} className="booking-label">
+                      <p id={idFor('svc')} className="booking-label">
                         Оберіть послугу
                       </p>
-                      <div
-                        className="booking-services-list"
-                        role="radiogroup"
-                        aria-labelledby={serviceGroupLabelId}
-                      >
-                        {PAGE_CONTENT.services.items.map((service) => {
-                          const selected = serviceId === service.id;
-                          return (
-                            <button
-                              key={service.id}
-                              type="button"
-                              role="radio"
-                              aria-checked={selected}
-                              className={`booking-service-item ${
-                                selected ? 'is-selected' : ''
-                              }`}
-                              onClick={() => {
-                                setServiceId(service.id);
-                                if (errors.serviceId) {
-                                  setErrors((prev) => ({
-                                    ...prev,
-                                    serviceId: undefined,
-                                  }));
-                                }
-                              }}
-                            >
-                              <span className="booking-service-name">
-                                {service.name}
-                              </span>
-                              <span className="booking-service-meta">
-                                <span className="booking-service-duration">
-                                  {service.duration}
-                                </span>
-                                <span className="booking-service-price">
-                                  {service.price}
-                                </span>
-                              </span>
-                            </button>
-                          );
-                        })}
+                      <div className="booking-services-list" role="radiogroup" aria-labelledby={idFor('svc')}>
+                        {PAGE_CONTENT.services.items.map((svc) => (
+                          <button
+                            key={svc.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={form.serviceId === svc.id}
+                            className={`booking-service-item ${form.serviceId === svc.id ? 'is-selected' : ''}`}
+                            onClick={() => setField('serviceId', svc.id)}
+                          >
+                            <span className="booking-service-name">{svc.name}</span>
+                            <span className="booking-service-meta">
+                              <span className="booking-service-duration">{svc.duration}</span>
+                              <span className="booking-service-price">{svc.price}</span>
+                            </span>
+                          </button>
+                        ))}
                       </div>
-                      {errors.serviceId && (
-                        <p className="booking-error" role="alert">
-                          {errors.serviceId}
-                        </p>
-                      )}
+                      {errMsg('serviceId')}
                     </div>
 
                     <div className="booking-field">
-                      <p id={barberGroupLabelId} className="booking-label">
+                      <p id={idFor('barber')} className="booking-label">
                         Майстер
                       </p>
-                      <div
-                        className="booking-barbers-grid"
-                        role="radiogroup"
-                        aria-labelledby={barberGroupLabelId}
-                      >
-                        {barberOptions.map((barber) => {
-                          const selected = barberId === barber.id;
-                          return (
-                            <button
-                              key={barber.id}
-                              type="button"
-                              role="radio"
-                              aria-checked={selected}
-                              className={`booking-barber-chip ${
-                                selected ? 'is-selected' : ''
-                              }`}
-                              onClick={() => setBarberId(barber.id)}
-                            >
-                              <span className="booking-barber-name">
-                                {barber.name}
-                              </span>
-                              <span className="booking-barber-spec">
-                                {barber.meta}
-                              </span>
-                            </button>
-                          );
-                        })}
+                      <div className="booking-barbers-grid" role="radiogroup" aria-labelledby={idFor('barber')}>
+                        {barberOptions.map((b) => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={form.barberId === b.id}
+                            className={`booking-barber-chip ${form.barberId === b.id ? 'is-selected' : ''}`}
+                            onClick={() => setField('barberId', b.id)}
+                          >
+                            <span className="booking-barber-name">{b.name}</span>
+                            <span className="booking-barber-spec">{b.meta}</span>
+                          </button>
+                        ))}
                       </div>
                     </div>
 
                     <div className="booking-footer booking-footer-end">
-                      <button
-                        type="button"
-                        className="glass-btn glass-btn-primary booking-submit-btn"
-                        onClick={handleNextStep}
-                      >
+                      <button type="button" className="glass-btn glass-btn-primary booking-submit-btn" onClick={handleNext}>
                         Далі
                       </button>
                     </div>
@@ -390,13 +249,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 )}
 
                 {step === 2 && (
-                  <m.form
-                    key="booking-step-2"
-                    className="booking-step-content"
-                    onSubmit={handleSubmit}
-                    noValidate
-                    {...stepMotionProps}
-                  >
+                  <m.form key="booking-step-2" className="booking-step-content" onSubmit={handleSubmit} noValidate {...stepMotion}>
                     {selectedService && (
                       <div className="booking-summary-bar">
                         <span>
@@ -409,158 +262,92 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
                     <div className="booking-row-two">
                       <div className="booking-field">
-                        <label htmlFor={dateInputId} className="booking-label">
+                        <label htmlFor={idFor('date')} className="booking-label">
                           Дата
                         </label>
                         <input
-                          id={dateInputId}
+                          id={idFor('date')}
                           type="date"
                           min={todayIso}
-                          value={date}
-                          onChange={(e) => {
-                            setDate(e.target.value);
-                            if (errors.date) {
-                              setErrors((prev) => ({ ...prev, date: undefined }));
-                            }
-                          }}
-                          className={`booking-input ${
-                            errors.date ? 'has-error' : ''
-                          }`}
+                          value={form.date}
+                          onChange={(e) => setField('date', e.target.value)}
+                          className={`booking-input ${errors.date ? 'has-error' : ''}`}
                           aria-invalid={Boolean(errors.date)}
                         />
-                        {errors.date && (
-                          <p className="booking-error" role="alert">
-                            {errors.date}
-                          </p>
-                        )}
+                        {errMsg('date')}
                       </div>
 
                       <div className="booking-field">
-                        <span id={timeGroupLabelId} className="booking-label">
+                        <span id={idFor('time')} className="booking-label">
                           Час
                         </span>
-                        <div
-                          className="booking-slots-grid"
-                          role="radiogroup"
-                          aria-labelledby={timeGroupLabelId}
-                        >
-                          {BOOKING_TIME_SLOTS.map((slot) => {
-                            const selected = time === slot.value;
-                            return (
-                              <button
-                                key={slot.value}
-                                type="button"
-                                role="radio"
-                                aria-checked={selected}
-                                className={`booking-slot-btn ${
-                                  selected ? 'is-selected' : ''
-                                }`}
-                                onClick={() => {
-                                  setTime(slot.value);
-                                  if (errors.time) {
-                                    setErrors((prev) => ({
-                                      ...prev,
-                                      time: undefined,
-                                    }));
-                                  }
-                                }}
-                              >
-                                {slot.label}
-                              </button>
-                            );
-                          })}
+                        <div className="booking-slots-grid" role="radiogroup" aria-labelledby={idFor('time')}>
+                          {BOOKING_TIME_SLOTS.map((slot) => (
+                            <button
+                              key={slot.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={form.time === slot.value}
+                              className={`booking-slot-btn ${form.time === slot.value ? 'is-selected' : ''}`}
+                              onClick={() => setField('time', slot.value)}
+                            >
+                              {slot.label}
+                            </button>
+                          ))}
                         </div>
-                        {errors.time && (
-                          <p className="booking-error" role="alert">
-                            {errors.time}
-                          </p>
-                        )}
+                        {errMsg('time')}
                       </div>
                     </div>
 
                     <div className="booking-row-two">
                       <div className="booking-field">
-                        <label htmlFor={nameInputId} className="booking-label">
+                        <label htmlFor={idFor('name')} className="booking-label">
                           Ім’я
                         </label>
                         <input
-                          id={nameInputId}
+                          id={idFor('name')}
                           type="text"
                           autoComplete="name"
                           placeholder="Ваше ім’я"
-                          value={name}
-                          onChange={(e) => {
-                            setName(e.target.value);
-                            if (errors.name) {
-                              setErrors((prev) => ({ ...prev, name: undefined }));
-                            }
-                          }}
-                          className={`booking-input ${
-                            errors.name ? 'has-error' : ''
-                          }`}
+                          value={form.name}
+                          onChange={(e) => setField('name', e.target.value)}
+                          className={`booking-input ${errors.name ? 'has-error' : ''}`}
                           aria-invalid={Boolean(errors.name)}
                         />
-                        {errors.name && (
-                          <p className="booking-error" role="alert">
-                            {errors.name}
-                          </p>
-                        )}
+                        {errMsg('name')}
                       </div>
 
                       <div className="booking-field">
-                        <label htmlFor={phoneInputId} className="booking-label">
+                        <label htmlFor={idFor('phone')} className="booking-label">
                           Телефон
                         </label>
                         <input
-                          id={phoneInputId}
+                          id={idFor('phone')}
                           type="tel"
                           autoComplete="tel"
                           placeholder="+380 67 000 00 00"
-                          value={phone}
-                          onChange={(e) => {
-                            setPhone(e.target.value);
-                            if (errors.phone) {
-                              setErrors((prev) => ({ ...prev, phone: undefined }));
-                            }
-                          }}
-                          className={`booking-input ${
-                            errors.phone ? 'has-error' : ''
-                          }`}
+                          value={form.phone}
+                          onChange={(e) => setField('phone', e.target.value)}
+                          className={`booking-input ${errors.phone ? 'has-error' : ''}`}
                           aria-invalid={Boolean(errors.phone)}
                         />
-                        {errors.phone && (
-                          <p className="booking-error" role="alert">
-                            {errors.phone}
-                          </p>
-                        )}
+                        {errMsg('phone')}
                       </div>
                     </div>
 
                     <div className="booking-field">
-                      <label htmlFor={consentInputId} className="booking-consent">
+                      <label htmlFor={idFor('consent')} className="booking-consent">
                         <input
-                          id={consentInputId}
+                          id={idFor('consent')}
                           type="checkbox"
-                          checked={consent}
-                          onChange={(e) => {
-                            setConsent(e.target.checked);
-                            if (errors.consent) {
-                              setErrors((prev) => ({
-                                ...prev,
-                                consent: undefined,
-                              }));
-                            }
-                          }}
+                          checked={form.consent}
+                          onChange={(e) => setField('consent', e.target.checked)}
                           className="booking-checkbox"
                           aria-invalid={Boolean(errors.consent)}
                         />
                         <span>Погоджуюсь на обробку контактних даних для запису</span>
                       </label>
-                      {errors.consent && (
-                        <p className="booking-error" role="alert">
-                          {errors.consent}
-                        </p>
-                      )}
+                      {errMsg('consent')}
                     </div>
 
                     <div className="booking-footer">
@@ -574,10 +361,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       >
                         Назад
                       </button>
-                      <button
-                        type="submit"
-                        className="glass-btn glass-btn-primary booking-submit-btn"
-                      >
+                      <button type="submit" className="glass-btn glass-btn-primary booking-submit-btn">
                         Підтвердити запис
                       </button>
                     </div>
@@ -585,19 +369,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 )}
 
                 {step === 'success' && (
-                  <m.div
-                    key="booking-step-success"
-                    className="booking-success"
-                    data-testid="booking-success"
-                    {...stepMotionProps}
-                  >
+                  <m.div key="booking-step-success" className="booking-success" data-testid="booking-success" {...stepMotion}>
                     <div className="booking-success-icon" aria-hidden="true">
-                      <svg
-                        width="34"
-                        height="34"
-                        viewBox="0 0 34 34"
-                        fill="none"
-                      >
+                      <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
                         <path
                           d="M8.5 17.5L14.2 23.2L25.5 11.5"
                           stroke="currentColor"
@@ -607,27 +381,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         />
                       </svg>
                     </div>
-
                     <h3 className="booking-success-title">Заявку прийнято</h3>
-                    <p className="booking-success-note">
-                      Ми зателефонуємо протягом 15 хвилин
-                    </p>
-
+                    <p className="booking-success-note">Ми зателефонуємо протягом 15 хвилин</p>
                     <div className="booking-success-meta">
                       <span>{selectedService?.name}</span>
                       <span>·</span>
                       <span>{selectedBarber.name}</span>
                       <span>·</span>
                       <span>
-                        {date}, {time}
+                        {form.date}, {form.time}
                       </span>
                     </div>
-
-                    <button
-                      type="button"
-                      className="glass-btn glass-btn-primary booking-done-btn"
-                      onClick={onClose}
-                    >
+                    <button type="button" className="glass-btn glass-btn-primary booking-done-btn" onClick={onClose}>
                       Готово
                     </button>
                   </m.div>

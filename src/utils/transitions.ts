@@ -25,26 +25,15 @@ export const SECTION2_OUT_LAGS = {
   card3: 0,
 } as const;
 
-export function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
+export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 export function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
 }
 
-export function easeOutCubic(x: number): number {
-  const t = clamp(x, 0, 1);
-  return 1 - Math.pow(1 - t, 3);
-}
+export const easeOutCubic = (x: number) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
 
-/**
- * Clean green spill left by background removal on charcoal rock mounds.
- * Matches the exact formula:
- * m = max(r, b), d = (g - m) / 255
- * if d > 0: alpha *= (1 - smoothstep(0.10, 0.38, d)), g = min(g, m * 0.96)
- */
 export function cleanGreenSpillPixel(
   r: number,
   g: number,
@@ -55,23 +44,11 @@ export function cleanGreenSpillPixel(
   const m = Math.max(r, b);
   const d = (g - m) / 255;
   if (d <= 0) return [r, g, b, a];
-
-  const newAlpha = Math.round(a * (1 - smoothstep(0.1, 0.38, d)));
-  const newG = Math.round(Math.min(g, m * 0.96));
-  return [r, newG, b, newAlpha];
+  return [r, Math.round(Math.min(g, m * 0.96)), b, Math.round(a * (1 - smoothstep(0.1, 0.38, d)))];
 }
 
-/**
- * Reference reel smooth-scroll curve fraction f(t) for t in [0, 1.8] seconds.
- * f(t) = 1 - 1.506 * t while t < 0.47
- * f(t) = 0.293 * exp(-(t - 0.47) / 0.232) after 0.47
- */
-export function section2CurveFraction(tSec: number): number {
-  if (tSec < 0.47) {
-    return 1 - 1.506 * tSec;
-  }
-  return 0.293 * Math.exp(-(tSec - 0.47) / 0.232);
-}
+export const section2CurveFraction = (tSec: number) =>
+  tSec < 0.47 ? 1 - 1.506 * tSec : 0.293 * Math.exp(-(tSec - 0.47) / 0.232);
 
 export interface KeyframeItem {
   offset: number;
@@ -80,48 +57,21 @@ export interface KeyframeItem {
   [property: string]: string | number | null | undefined;
 }
 
-/**
- * Generates the exact 55-keyframe linear animation for Section 2 elements.
- */
-export function buildSection2Keyframes(
-  innerHeight: number,
-  reverse = false
-): KeyframeItem[] {
+export function buildSection2Keyframes(innerHeight: number, reverse = false): KeyframeItem[] {
   const count = 55;
-  const durationSec = 1.8;
-  const keyframes: KeyframeItem[] = [];
-
-  for (let k = 0; k < count; k++) {
+  return Array.from({ length: count }, (_, k) => {
     const offset = k / (count - 1);
-    const tSec = offset * durationSec;
-    const rawF = k === count - 1 ? 0 : section2CurveFraction(tSec);
+    const rawF = k === count - 1 ? 0 : section2CurveFraction(offset * 1.8);
     const frac = reverse ? 1 - rawF : rawF;
-    const yPx = +(frac * innerHeight).toFixed(2);
-    keyframes.push({
-      offset,
-      transform: `translateY(${yPx}px)`,
-      opacity: 1,
-    });
-  }
-
-  return keyframes;
+    return { offset, transform: `translateY(${+(frac * innerHeight).toFixed(2)}px)`, opacity: 1 };
+  });
 }
 
-export type ViewportMode =
-  | 'desktop'
-  | 'tablet-portrait'
-  | 'phone-portrait'
-  | 'landscape-short';
+export type ViewportMode = 'desktop' | 'tablet-portrait' | 'phone-portrait' | 'landscape-short';
 
 export function computeViewportMode(width: number, height: number): ViewportMode {
-  if (height <= 520 && width > height) {
-    return 'landscape-short';
-  }
-  if (width >= 600 && height >= width) {
-    return 'tablet-portrait';
-  }
-  if (width <= 820 || height >= width) {
-    return 'phone-portrait';
-  }
+  if (height <= 520 && width > height) return 'landscape-short';
+  if (width >= 600 && height >= width) return 'tablet-portrait';
+  if (width <= 820 || height >= width) return 'phone-portrait';
   return 'desktop';
 }

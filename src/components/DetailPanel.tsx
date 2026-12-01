@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { AnimatePresence, m, useReducedMotion, Variants } from 'motion/react';
 import { DetailItem } from '../data/content';
+import { useSpecularGlow } from '../utils/useSpecularGlow';
 
 interface DetailPanelProps {
   items: DetailItem[];
@@ -21,109 +22,55 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   onBook,
   onExitComplete,
 }) => {
-  const prefersReducedMotion = useReducedMotion();
+  const rm = useReducedMotion();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const onCloseRef = useRef(onClose);
-  const onChangeIndexRef = useRef(onChangeIndex);
+  const onChangeRef = useRef(onChangeIndex);
   onCloseRef.current = onClose;
-  onChangeIndexRef.current = onChangeIndex;
+  onChangeRef.current = onChangeIndex;
 
-  const isOpen =
-    activeIndex !== null && activeIndex >= 0 && activeIndex < items.length;
-  const currentItem = isOpen ? items[activeIndex] : null;
+  const isOpen = activeIndex !== null && activeIndex >= 0 && activeIndex < items.length;
+  const item = isOpen ? items[activeIndex] : null;
   const total = items.length;
+
+  useSpecularGlow(panelRef, isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
-
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
-    const rafFocus = window.requestAnimationFrame(() => {
-      titleRef.current?.focus({ preventScroll: true });
-    });
+    const rafFocus = requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         onCloseRef.current();
-        return;
-      }
-      if (total > 1 && e.key === 'ArrowLeft') {
+      } else if (total > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
         e.stopPropagation();
-        onChangeIndexRef.current((activeIndex! - 1 + total) % total);
-        return;
-      }
-      if (total > 1 && e.key === 'ArrowRight') {
-        e.preventDefault();
-        e.stopPropagation();
-        onChangeIndexRef.current((activeIndex! + 1) % total);
+        const delta = e.key === 'ArrowLeft' ? -1 : 1;
+        onChangeRef.current((activeIndex! + delta + total) % total);
       }
     };
 
     window.addEventListener('keydown', onKeyDown, true);
-
-    const panel = panelRef.current;
-    const canHover =
-      Boolean(panel) &&
-      (window.matchMedia?.('(hover: hover)').matches ?? false) &&
-      !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-
-    let rafPointer: number | null = null;
-    let lastX = 0;
-    let lastY = 0;
-
-    const flush = () => {
-      rafPointer = null;
-      if (!panel) return;
-      const rect = panel.getBoundingClientRect();
-      panel.style.setProperty('--mx', `${(lastX - rect.left).toFixed(1)}px`);
-      panel.style.setProperty('--my', `${(lastY - rect.top).toFixed(1)}px`);
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType && e.pointerType !== 'mouse') return;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      if (rafPointer === null) {
-        rafPointer = window.requestAnimationFrame(flush);
-      }
-    };
-
-    if (canHover && panel) {
-      panel.addEventListener('pointermove', onPointerMove, { passive: true });
-    }
-
     return () => {
-      window.cancelAnimationFrame(rafFocus);
+      cancelAnimationFrame(rafFocus);
       window.removeEventListener('keydown', onKeyDown, true);
-      if (canHover && panel) {
-        panel.removeEventListener('pointermove', onPointerMove);
-      }
-      if (rafPointer !== null) {
-        window.cancelAnimationFrame(rafPointer);
-      }
       document.body.style.overflow = prevOverflow;
     };
   }, [isOpen, activeIndex, total]);
 
-  const backdropVariants: Variants = prefersReducedMotion
-    ? {
-        hidden: { opacity: 0 },
-        visible: { opacity: 1, transition: { duration: 0.12 } },
-        exit: { opacity: 0, transition: { duration: 0.12 } },
-      }
-    : {
-        hidden: { opacity: 0 },
-        visible: { opacity: 1, transition: { duration: 0.22 } },
-        exit: { opacity: 0, transition: { duration: 0.2, ease: 'easeIn' } },
-      };
+  const backdropVariants: Variants = {
+    hidden: { opacity: 0 },
+    visible: { opacity: 1, transition: { duration: rm ? 0.12 : 0.22 } },
+    exit: { opacity: 0, transition: { duration: rm ? 0.12 : 0.2, ease: 'easeIn' } },
+  };
 
-  const panelVariants: Variants = prefersReducedMotion
+  const panelVariants: Variants = rm
     ? {
         hidden: { opacity: 0 },
         visible: { opacity: 1, transition: { duration: 0.12 } },
@@ -131,31 +78,21 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       }
     : {
         hidden: { opacity: 0, y: 16 },
-        visible: {
-          opacity: 1,
-          y: 0,
-          transition: { duration: 0.32, ease: EASE_OUT_EXPO },
-        },
-        exit: {
-          opacity: 0,
-          y: 8,
-          transition: { duration: 0.2, ease: 'easeIn' },
-        },
+        visible: { opacity: 1, y: 0, transition: { duration: 0.32, ease: EASE_OUT_EXPO } },
+        exit: { opacity: 0, y: 8, transition: { duration: 0.2, ease: 'easeIn' } },
       };
 
-  const handlePrev = () => {
-    if (activeIndex === null || total <= 1) return;
-    onChangeIndex((activeIndex - 1 + total) % total);
-  };
-
-  const handleNext = () => {
-    if (activeIndex === null || total <= 1) return;
-    onChangeIndex((activeIndex + 1) % total);
-  };
+  const metaEntries = item
+    ? ([
+        ['Тривалість', item.meta.duration],
+        ['Ціна', item.meta.price],
+        ['Майстер', item.meta.master],
+      ] as const).filter(([, v]) => Boolean(v))
+    : [];
 
   return (
     <AnimatePresence mode="wait" onExitComplete={onExitComplete}>
-      {currentItem && activeIndex !== null && (
+      {item && activeIndex !== null && (
         <m.div
           key="detail-panel-backdrop"
           className="modal-backdrop"
@@ -164,9 +101,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           animate="visible"
           exit="exit"
           onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              onClose();
-            }
+            if (e.target === e.currentTarget) onClose();
           }}
         >
           <m.div
@@ -178,45 +113,32 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             variants={panelVariants}
           >
             <div className="modal-header">
-              <span className="modal-kicker">{currentItem.detailKicker}</span>
+              <span className="modal-kicker">{item.detailKicker}</span>
               <div className="detail-header-actions">
                 <span className="detail-counter" aria-live="polite">
                   {activeIndex + 1} / {total}
                 </span>
-                <button
-                  type="button"
-                  className="modal-close"
-                  onClick={onClose}
-                  aria-label="Закрити"
-                >
+                <button type="button" className="modal-close" onClick={onClose} aria-label="Закрити">
                   Закрити
                 </button>
               </div>
             </div>
 
             <m.div
-              key={currentItem.id}
+              key={item.id}
               className="modal-detail-body detail-panel-body"
-              initial={prefersReducedMotion ? { opacity: 0.8 } : { opacity: 0.4 }}
-              animate={{
-                opacity: 1,
-                transition: { duration: prefersReducedMotion ? 0.12 : 0.18 },
-              }}
+              initial={rm ? { opacity: 0.8 } : { opacity: 0.4 }}
+              animate={{ opacity: 1, transition: { duration: rm ? 0.12 : 0.18 } }}
             >
               <div className="detail-art-wrap">
                 <div
                   className="modal-detail-art detail-panel-art"
                   style={{
-                    backgroundImage: `url("${currentItem.image}")`,
-                    ...(currentItem.bgPos
-                      ? {
-                          backgroundPosition: currentItem.bgPos,
-                          backgroundSize: '200% 200%',
-                        }
-                      : currentItem.focus
-                      ? {
-                          backgroundPosition: currentItem.focus,
-                        }
+                    backgroundImage: `url("${item.image}")`,
+                    ...(item.bgPos
+                      ? { backgroundPosition: item.bgPos, backgroundSize: '200% 200%' }
+                      : item.focus
+                      ? { backgroundPosition: item.focus }
                       : {}),
                   }}
                 />
@@ -225,7 +147,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                     <button
                       type="button"
                       className="detail-nav-btn detail-nav-prev"
-                      onClick={handlePrev}
+                      onClick={() => onChangeIndex((activeIndex - 1 + total) % total)}
                       aria-label="Попередній елемент"
                     >
                       ‹
@@ -233,7 +155,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                     <button
                       type="button"
                       className="detail-nav-btn detail-nav-next"
-                      onClick={handleNext}
+                      onClick={() => onChangeIndex((activeIndex + 1) % total)}
                       aria-label="Наступний елемент"
                     >
                       ›
@@ -243,73 +165,36 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
               </div>
 
               <div className="modal-detail-copy">
-                <h3
-                  id={titleId}
-                  ref={titleRef}
-                  tabIndex={-1}
-                  className="modal-detail-title detail-panel-title"
-                >
-                  {currentItem.detailTitle}
+                <h3 id={titleId} ref={titleRef} tabIndex={-1} className="modal-detail-title detail-panel-title">
+                  {item.detailTitle}
                 </h3>
-                {currentItem.detailSubtitle && (
-                  <p className="detail-panel-subtitle">
-                    {currentItem.detailSubtitle}
-                  </p>
-                )}
-                <p className="modal-prose">{currentItem.detailBody}</p>
+                {item.detailSubtitle && <p className="detail-panel-subtitle">{item.detailSubtitle}</p>}
+                <p className="modal-prose">{item.detailBody}</p>
 
                 <ul className="detail-bullets">
-                  {currentItem.bullets.map((bullet) => (
+                  {item.bullets.map((bullet) => (
                     <li key={bullet} className="detail-bullet">
                       {bullet}
                     </li>
                   ))}
                 </ul>
 
-                {(currentItem.meta.duration ||
-                  currentItem.meta.price ||
-                  currentItem.meta.master) && (
+                {metaEntries.length > 0 && (
                   <div className="detail-meta">
-                    {currentItem.meta.duration && (
-                      <div className="detail-meta-item">
-                        <span className="detail-meta-label">Тривалість</span>
-                        <span className="detail-meta-value">
-                          {currentItem.meta.duration}
-                        </span>
+                    {metaEntries.map(([label, val]) => (
+                      <div key={label} className="detail-meta-item">
+                        <span className="detail-meta-label">{label}</span>
+                        <span className="detail-meta-value">{val}</span>
                       </div>
-                    )}
-                    {currentItem.meta.price && (
-                      <div className="detail-meta-item">
-                        <span className="detail-meta-label">Ціна</span>
-                        <span className="detail-meta-value">
-                          {currentItem.meta.price}
-                        </span>
-                      </div>
-                    )}
-                    {currentItem.meta.master && (
-                      <div className="detail-meta-item">
-                        <span className="detail-meta-label">Майстер</span>
-                        <span className="detail-meta-value">
-                          {currentItem.meta.master}
-                        </span>
-                      </div>
-                    )}
+                    ))}
                   </div>
                 )}
 
                 <div className="modal-actions detail-actions">
-                  <button
-                    type="button"
-                    className="modal-action-btn"
-                    onClick={() => onBook(currentItem)}
-                  >
-                    {currentItem.cta}
+                  <button type="button" className="modal-action-btn" onClick={() => onBook(item)}>
+                    {item.cta ?? 'Записатися'}
                   </button>
-                  <button
-                    type="button"
-                    className="modal-close"
-                    onClick={onClose}
-                  >
+                  <button type="button" className="modal-close" onClick={onClose}>
                     Закрити
                   </button>
                 </div>

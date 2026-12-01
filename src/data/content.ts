@@ -1,14 +1,13 @@
+const plateSet = (name: string, ext: 'webp' | 'avif') =>
+  [480, 768, 1080, 1440, 1920].map((w) => `./images/${name}-${w}.${ext} ${w}w`).join(', ');
+
 export const ASSETS = {
   heroPlate: './images/hero-plate-1440.webp',
-  heroPlateSrcSet:
-    './images/hero-plate-480.webp 480w, ./images/hero-plate-768.webp 768w, ./images/hero-plate-1080.webp 1080w, ./images/hero-plate-1440.webp 1440w, ./images/hero-plate-1920.webp 1920w',
-  heroPlateAvifSrcSet:
-    './images/hero-plate-480.avif 480w, ./images/hero-plate-768.avif 768w, ./images/hero-plate-1080.avif 1080w, ./images/hero-plate-1440.avif 1440w, ./images/hero-plate-1920.avif 1920w',
+  heroPlateSrcSet: plateSet('hero-plate', 'webp'),
+  heroPlateAvifSrcSet: plateSet('hero-plate', 'avif'),
   section2Plate: './images/s2-plate-1440.webp',
-  section2PlateSrcSet:
-    './images/s2-plate-480.webp 480w, ./images/s2-plate-768.webp 768w, ./images/s2-plate-1080.webp 1080w, ./images/s2-plate-1440.webp 1440w, ./images/s2-plate-1920.webp 1920w',
-  section2PlateAvifSrcSet:
-    './images/s2-plate-480.avif 480w, ./images/s2-plate-768.avif 768w, ./images/s2-plate-1080.avif 1080w, ./images/s2-plate-1440.avif 1440w, ./images/s2-plate-1920.avif 1920w',
+  section2PlateSrcSet: plateSet('s2-plate', 'webp'),
+  section2PlateAvifSrcSet: plateSet('s2-plate', 'avif'),
   moundsCutout: './images/mounds-clean.webp',
   cardSheet: './images/card-sheet.webp',
   cameraVideo: './video/camera.mp4',
@@ -73,26 +72,10 @@ export const HERO_COPY = {
   body: 'Чоловіча стрижка — це точна робота, де форма, текстура й характер мають значення.',
   bigWordLetters: ['К', 'У', 'З', 'Н', 'Я'] as const,
   captions: [
-    {
-      num: '01',
-      line1: 'Точність форми,',
-      line2: 'характер у деталях.',
-    },
-    {
-      num: '02',
-      line1: 'Створено сталлю,',
-      line2: 'відточено часом.',
-    },
-    {
-      num: '03',
-      line1: 'Більше ніж стрижка,',
-      line2: 'твій ритуал.',
-    },
-    {
-      num: '04',
-      line1: 'Кузня живе у всьому,',
-      line2: 'що ми творимо.',
-    },
+    { num: '01', line1: 'Точність форми,', line2: 'характер у деталях.' },
+    { num: '02', line1: 'Створено сталлю,', line2: 'відточено часом.' },
+    { num: '03', line1: 'Більше ніж стрижка,', line2: 'твій ритуал.' },
+    { num: '04', line1: 'Кузня живе у всьому,', line2: 'що ми творимо.' },
   ],
 } as const;
 
@@ -114,21 +97,16 @@ export interface DetailItem {
   detailBody: string;
   bullets: string[];
   meta: DetailMeta;
-  cta: string;
+  cta?: string;
   bookingServiceId?: string;
 }
 
 export interface Section2Card extends DetailItem {
   label: string;
-  ariaLabel: string;
   width: number;
   height: number;
   focus: string;
   alt: string;
-  subtitle: string;
-  duration: string;
-  price: string;
-  detail: string;
 }
 
 export const SECTION2_COPY = {
@@ -139,21 +117,15 @@ export const SECTION2_COPY = {
     {
       id: 'forge-hall',
       label: 'Стрижки',
-      ariaLabel: 'Дослідити Стрижки',
       image: './images/cards/strizhky.webp',
       width: 683,
       height: 1024,
       focus: '50% 45%',
       alt: 'Барбер робить чоловічу стрижку машинкою',
       title: 'Класичні та сучасні стрижки',
-      subtitle:
-        'Точна геометрія під форму голови, структуру волосся та щоденну укладку.',
-      duration: '60 хв',
-      price: 'від 650 ₴',
       detailKicker: 'Послуги · Стрижки',
       detailTitle: 'Класичні та сучасні стрижки',
-      detailSubtitle:
-        'Точна геометрія під форму голови, структуру волосся та щоденну укладку.',
+      detailSubtitle: 'Точна геометрія під форму голови, структуру волосся та щоденну укладку.',
       detailBody:
         'Будуємо форму, яка тримає чіткий силует упродовж усього місяця. Поєднуємо ножиці, фейд-машинки й легкі матові текстури без зайвого обтяження.',
       bullets: [
@@ -163,29 +135,20 @@ export const SECTION2_COPY = {
         'Підбір засобів і прості рекомендації для щоденного догляду вдома',
       ],
       meta: { duration: '60 хв', price: 'від 650 ₴', master: 'Олександр / Ігор' },
-      cta: 'Записатися',
       bookingServiceId: 'haircut',
-      detail:
-        'Точна архітектура форми, чистий фейд, робота ножицями та підбір текстури. Стрижка — 650 ₴ (60 хв), машинкою — 450 ₴ (40 хв), стрижка + борода — 950 ₴ (90 хв).',
     },
     {
       id: 'workshop',
       label: 'Гоління',
-      ariaLabel: 'Дослідити Гоління',
       image: './images/cards/holinnya.webp',
       width: 680,
       height: 1024,
       focus: '50% 45%',
       alt: 'Гоління бороди небезпечною бритвою у темному барбершопі',
       title: 'Королівське гоління і борода',
-      subtitle:
-        'Ритуал зі сталевим лезом, гарячими рушниками та заспокійливим доглядом.',
-      duration: '45 хв',
-      price: 'від 550 ₴',
       detailKicker: 'Ритуал · Гоління',
       detailTitle: 'Королівське гоління і борода',
-      detailSubtitle:
-        'Ритуал зі сталевим лезом, гарячими рушниками та заспокійливим доглядом.',
+      detailSubtitle: 'Ритуал зі сталевим лезом, гарячими рушниками та заспокійливим доглядом.',
       detailBody:
         'Спокійна процедура для тих, хто цінує бездоганну гладкість і відпочинок. Працюємо поетапно, щоб шкіра залишалася спокійною та зволоженою.',
       bullets: [
@@ -195,29 +158,20 @@ export const SECTION2_COPY = {
         'Заспокійливий догляд після гоління: тонік, лосьйон і живильний бальзам',
       ],
       meta: { duration: '45 хв', price: 'від 550 ₴', master: 'Дмитро Лисенко' },
-      cta: 'Записатися',
       bookingServiceId: 'shave',
-      detail:
-        'Небезпечна бритва, розпарювання гарячим рушником і чітка геометрія контурів. Оформлення бороди — 400 ₴ (30 хв), королівське гоління — 550 ₴ (45 хв).',
     },
     {
       id: 'anvil',
       label: 'Барбери',
-      ariaLabel: 'Дослідити Барбери',
       image: './images/cards/barbery.webp',
       width: 900,
       height: 601,
       focus: '50% 40%',
       alt: 'Барбер із ножицями та гребінцем у руках',
       title: 'Майстри барбершопу КУЗНЯ',
-      subtitle:
-        'Три досвідчені барбери на вул. Антоновича, 14 — працюємо без поспіху з 2019 року.',
-      duration: 'Пн–Нд',
-      price: '3 майстри',
       detailKicker: 'Команда · КУЗНЯ',
       detailTitle: 'Майстри барбершопу КУЗНЯ',
-      detailSubtitle:
-        'Три досвідчені барбери на вул. Антоновича, 14 — працюємо без поспіху з 2019 року.',
+      detailSubtitle: 'Три досвідчені барбери на вул. Антоновича, 14 — працюємо без поспіху з 2019 року.',
       detailBody:
         'Кожен майстер має власну сильну школу — від класичної англійської геометрії до роботи з бородою й сучасних текстурних стрижок.',
       bullets: [
@@ -226,14 +180,7 @@ export const SECTION2_COPY = {
         'Японська сталь Mizutani, безщіткові машинки та триступенева стерилізація',
         'Прямий запис до конкретного майстра або швидкий підбір першого вільного вікна',
       ],
-      meta: {
-        duration: 'Пн–Нд',
-        price: '3 майстри',
-        master: 'Олександр · Дмитро · Ігор',
-      },
-      cta: 'Записатися',
-      detail:
-        'Олександр Коваль (засновник, 9 років — класика і фейд), Дмитро Лисенко (6 років — борода і гоління) та Ігор Мельник (4 роки — текстура і модерн).',
+      meta: { duration: 'Пн–Нд', price: '3 майстри', master: 'Олександр · Дмитро · Ігор' },
     },
   ] as Section2Card[],
 } as const;
@@ -250,13 +197,11 @@ export interface BarberItem extends DetailItem {
   role: string;
   experience: string;
   specialty: string;
-  imageUrl: string;
   imageAlt: string;
 }
 
 export interface GalleryItem extends DetailItem {
   caption: string;
-  imageUrl: string;
   imageAlt: string;
 }
 
@@ -280,8 +225,7 @@ export const PAGE_CONTENT = {
         description: 'Класика або фейд ножицями та машинкою, миття голови й укладка',
         duration: '60 хв',
         price: '650 ₴',
-        image:
-          './images/photos/fade-cut.webp',
+        image: './images/photos/fade-cut.webp',
         detailKicker: 'Послуги · Стрижка',
         detailTitle: 'Чоловіча стрижка ножицями й машинкою',
         detailBody:
@@ -293,7 +237,6 @@ export const PAGE_CONTENT = {
           'Фінішне укладання матовою пастою чи глиною',
         ],
         meta: { duration: '60 хв', price: '650 ₴', master: 'Олександр / Ігор' },
-        cta: 'Записатися',
         bookingServiceId: 'haircut',
       },
       {
@@ -303,8 +246,7 @@ export const PAGE_CONTENT = {
         description: 'Чітка форма однією або кількома насадками з окантовкою',
         duration: '40 хв',
         price: '450 ₴',
-        image:
-          './images/photos/clipper-cut.webp',
+        image: './images/photos/clipper-cut.webp',
         detailKicker: 'Послуги · Машинка',
         detailTitle: 'Стрижка машинкою з окантовкою',
         detailBody:
@@ -316,7 +258,6 @@ export const PAGE_CONTENT = {
           'Зволоження шкіри голови легким лосьйоном',
         ],
         meta: { duration: '40 хв', price: '450 ₴', master: 'Будь-який майстер' },
-        cta: 'Записатися',
         bookingServiceId: 'clipper-cut',
       },
       {
@@ -326,8 +267,7 @@ export const PAGE_CONTENT = {
         description: 'Корекція довжини, чітка геометрія контурів і догляд олією',
         duration: '30 хв',
         price: '400 ₴',
-        image:
-          './images/photos/beard-trim.webp',
+        image: './images/photos/beard-trim.webp',
         detailKicker: 'Послуги · Борода',
         detailTitle: 'Моделювання та геометрія бороди',
         detailBody:
@@ -339,7 +279,6 @@ export const PAGE_CONTENT = {
           'Живильна олія або бальзам для щоденного комфорту',
         ],
         meta: { duration: '30 хв', price: '400 ₴', master: 'Дмитро Лисенко' },
-        cta: 'Записатися',
         bookingServiceId: 'beard-trim',
       },
       {
@@ -349,8 +288,7 @@ export const PAGE_CONTENT = {
         description: 'Розпарювання гарячим рушником, небезпечна бритва та бальзам',
         duration: '45 хв',
         price: '550 ₴',
-        image:
-          './images/photos/royal-shave.webp',
+        image: './images/photos/royal-shave.webp',
         detailKicker: 'Послуги · Ритуал',
         detailTitle: 'Королівське гоління небезпечною бритвою',
         detailBody:
@@ -362,7 +300,6 @@ export const PAGE_CONTENT = {
           'Холодний рушник, галуновий камінь і заспокійливий бальзам',
         ],
         meta: { duration: '45 хв', price: '550 ₴', master: 'Дмитро Лисенко' },
-        cta: 'Записатися',
         bookingServiceId: 'royal-shave',
       },
       {
@@ -372,8 +309,7 @@ export const PAGE_CONTENT = {
         description: 'Повний комплекс для волосся та бороди з фінішною укладкою',
         duration: '90 хв',
         price: '950 ₴',
-        image:
-          './images/photos/koval.webp',
+        image: './images/photos/koval.webp',
         detailKicker: 'Послуги · Комплекс',
         detailTitle: 'Повний комплекс: стрижка та борода',
         detailBody:
@@ -385,7 +321,6 @@ export const PAGE_CONTENT = {
           'Матовий стайлінг для волосся й олія для бороди',
         ],
         meta: { duration: '90 хв', price: '950 ₴', master: 'Олександр / Дмитро' },
-        cta: 'Записатися',
         bookingServiceId: 'haircut-beard',
       },
       {
@@ -395,8 +330,7 @@ export const PAGE_CONTENT = {
         description: 'Акуратна стрижка для хлопців до 12 років з урахуванням росту волосся',
         duration: '40 хв',
         price: '400 ₴',
-        image:
-          './images/photos/kids-cut.webp',
+        image: './images/photos/kids-cut.webp',
         detailKicker: 'Послуги · До 12 років',
         detailTitle: 'Дитяча стрижка без поспіху',
         detailBody:
@@ -408,7 +342,6 @@ export const PAGE_CONTENT = {
           'Сушка феном і натуральне укладання за бажанням',
         ],
         meta: { duration: '40 хв', price: '400 ₴', master: 'Ігор Мельник' },
-        cta: 'Записатися',
         bookingServiceId: 'kids-cut',
       },
       {
@@ -418,8 +351,7 @@ export const PAGE_CONTENT = {
         description: 'Делікатне тонування з природним переходом без різкої межі',
         duration: '30 хв',
         price: '500 ₴',
-        image:
-          './images/photos/lysenko.webp',
+        image: './images/photos/lysenko.webp',
         detailKicker: 'Послуги · Тонування',
         detailTitle: 'Природний камуфляж сивини',
         detailBody:
@@ -431,7 +363,6 @@ export const PAGE_CONTENT = {
           'Очищення шкіри та тонізувальне миття голови після витримки',
         ],
         meta: { duration: '30 хв', price: '500 ₴', master: 'Дмитро / Олександр' },
-        cta: 'Записатися',
         bookingServiceId: 'grey-camo',
       },
       {
@@ -441,8 +372,7 @@ export const PAGE_CONTENT = {
         description: 'Глибоке очищення, чорна маска, гарячий компрес та зволоження',
         duration: '20 хв',
         price: '350 ₴',
-        image:
-          './images/photos/face-care.webp',
+        image: './images/photos/face-care.webp',
         detailKicker: 'Послуги · Догляд',
         detailTitle: 'Комплексне очищення шкіри обличчя',
         detailBody:
@@ -454,7 +384,6 @@ export const PAGE_CONTENT = {
           'Заспокійливий крем без жирного блиску',
         ],
         meta: { duration: '20 хв', price: '350 ₴', master: 'Будь-який майстер' },
-        cta: 'Записатися',
         bookingServiceId: 'face-care',
       },
     ] as ServiceItem[],
@@ -471,10 +400,7 @@ export const PAGE_CONTENT = {
         role: 'Засновник',
         experience: '9 років досвіду',
         specialty: 'Класика і фейд',
-        imageUrl:
-          './images/photos/koval.webp',
-        image:
-          './images/photos/koval.webp',
+        image: './images/photos/koval.webp',
         imageAlt: 'Олександр Коваль — Засновник, Класика і фейд',
         detailKicker: 'Засновник · 9 років досвіду',
         detailTitle: 'Олександр Коваль',
@@ -487,7 +413,6 @@ export const PAGE_CONTENT = {
           'Практика: кроп із плавним зведенням, подовжений тейпер і комплекси з бородою',
         ],
         meta: { duration: '45–90 хв', price: 'від 650 ₴', master: 'Засновник КУЗНІ' },
-        cta: 'Записатися',
         bookingServiceId: 'haircut',
       },
       {
@@ -497,10 +422,7 @@ export const PAGE_CONTENT = {
         role: 'Барбер',
         experience: '6 років досвіду',
         specialty: 'Борода і гоління',
-        imageUrl:
-          './images/photos/lysenko.webp',
-        image:
-          './images/photos/lysenko.webp',
+        image: './images/photos/lysenko.webp',
         imageAlt: 'Дмитро Лисенко — Барбер, Борода і гоління',
         detailKicker: 'Барбер · 6 років досвіду',
         detailTitle: 'Дмитро Лисенко',
@@ -513,7 +435,6 @@ export const PAGE_CONTENT = {
           'Практика: повний комплект догляду за бородою, геометричний контур вилиць, стрижка + борода',
         ],
         meta: { duration: '30–90 хв', price: 'від 400 ₴', master: 'Борода і гоління' },
-        cta: 'Записатися',
         bookingServiceId: 'royal-shave',
       },
       {
@@ -523,10 +444,7 @@ export const PAGE_CONTENT = {
         role: 'Барбер',
         experience: '4 роки досвіду',
         specialty: 'Текстура і модерн',
-        imageUrl:
-          './images/photos/melnyk.webp',
-        image:
-          './images/photos/melnyk.webp',
+        image: './images/photos/melnyk.webp',
         imageAlt: 'Ігор Мельник — Барбер, Текстура і модерн',
         detailKicker: 'Барбер · 4 роки досвіду',
         detailTitle: 'Ігор Мельник',
@@ -539,7 +457,6 @@ export const PAGE_CONTENT = {
           'Практика: подовжений кроп, рвана текстура на пряме і хвилясте волосся',
         ],
         meta: { duration: '40–60 хв', price: 'від 400 ₴', master: 'Текстура і модерн' },
-        cta: 'Записатися',
         bookingServiceId: 'haircut',
       },
     ] as BarberItem[],
@@ -553,10 +470,7 @@ export const PAGE_CONTENT = {
         id: 'work-fade',
         title: 'Фейд',
         caption: 'Плавний перехід і чіткий силует скронь',
-        imageUrl:
-          './images/photos/fade-cut.webp',
-        image:
-          './images/photos/fade-cut.webp',
+        image: './images/photos/fade-cut.webp',
         imageAlt: 'Фейд — плавний перехід і чіткий силует скронь',
         detailKicker: 'Роботи · Фейд',
         detailTitle: 'Середній фейд із плавним зведенням',
@@ -569,17 +483,13 @@ export const PAGE_CONTENT = {
           'Тримає чітку форму 2–3 тижні до наступної корекції',
         ],
         meta: { duration: '60 хв', price: '650 ₴', master: 'Олександр Коваль' },
-        cta: 'Записатися',
         bookingServiceId: 'haircut',
       },
       {
         id: 'work-beard',
         title: 'Борода',
         caption: 'Збалансована довжина та геометрія контурів',
-        imageUrl:
-          './images/photos/beard-trim.webp',
-        image:
-          './images/photos/beard-trim.webp',
+        image: './images/photos/beard-trim.webp',
         imageAlt: 'Борода — збалансована довжина та геометрія контурів',
         detailKicker: 'Роботи · Борода',
         detailTitle: 'Чітка геометрія бороди й вилиць',
@@ -592,17 +502,13 @@ export const PAGE_CONTENT = {
           'Зберігає охайний контур вилиць протягом 10–14 днів',
         ],
         meta: { duration: '30 хв', price: '400 ₴', master: 'Дмитро Лисенко' },
-        cta: 'Записатися',
         bookingServiceId: 'beard-trim',
       },
       {
         id: 'work-shave',
         title: 'Гоління',
         caption: 'Гарячі рушники та чистий контур вилиць',
-        imageUrl:
-          './images/photos/royal-shave.webp',
-        image:
-          './images/photos/royal-shave.webp',
+        image: './images/photos/royal-shave.webp',
         imageAlt: 'Гоління — гарячі рушники та чистий контур вилиць',
         detailKicker: 'Роботи · Ритуал',
         detailTitle: 'Класичне гоління гарячим рушником',
@@ -615,17 +521,13 @@ export const PAGE_CONTENT = {
           'Повний відпочинок без поспіху на кожному етапі ритуалу',
         ],
         meta: { duration: '45 хв', price: '550 ₴', master: 'Дмитро Лисенко' },
-        cta: 'Записатися',
         bookingServiceId: 'royal-shave',
       },
       {
         id: 'work-tools',
         title: 'Інструменти',
         caption: 'Холодна сталь, ножиці та точні леза',
-        imageUrl:
-          './images/photos/face-care.webp',
-        image:
-          './images/photos/face-care.webp',
+        image: './images/photos/face-care.webp',
         imageAlt: 'Інструменти — холодна сталь, ножиці та точні леза',
         detailKicker: 'Роботи · Сталь',
         detailTitle: 'Точні інструменти та стерильний стандарт',
@@ -638,17 +540,13 @@ export const PAGE_CONTENT = {
           'Натуральна косметика для миття, зволоження й укладки',
         ],
         meta: { duration: 'Щодня', price: 'Стандарт КУЗНІ', master: 'Команда КУЗНІ' },
-        cta: 'Записатися',
         bookingServiceId: 'haircut',
       },
       {
         id: 'work-details',
         title: 'Деталі',
         caption: 'Охайне окантування й увага до кожної лінії',
-        imageUrl:
-          './images/photos/clipper-cut.webp',
-        image:
-          './images/photos/clipper-cut.webp',
+        image: './images/photos/clipper-cut.webp',
         imageAlt: 'Деталі — охайне окантування й увага до кожної лінії',
         detailKicker: 'Роботи · Окантування',
         detailTitle: 'Чисті скроні, шия та деталі контуру',
@@ -661,17 +559,13 @@ export const PAGE_CONTENT = {
           'Зберігає свіжий вигляд зачіски навіть після миття вдома',
         ],
         meta: { duration: '40–60 хв', price: 'від 450 ₴', master: 'Олександр Коваль' },
-        cta: 'Записатися',
         bookingServiceId: 'clipper-cut',
       },
       {
         id: 'work-precision',
         title: 'Точність',
         caption: 'Точний зріз ножицями і природна текстура',
-        imageUrl:
-          './images/photos/kids-cut.webp',
-        image:
-          './images/photos/kids-cut.webp',
+        image: './images/photos/kids-cut.webp',
         imageAlt: 'Точність — точний зріз ножицями і природна текстура',
         detailKicker: 'Роботи · Ножиці',
         detailTitle: 'Текстура та об’єм ножицями',
@@ -684,7 +578,6 @@ export const PAGE_CONTENT = {
           'Форма м’яко еволюціонує протягом місяця без потреби щоденно підправляти її',
         ],
         meta: { duration: '60 хв', price: '650 ₴', master: 'Ігор Мельник' },
-        cta: 'Записатися',
         bookingServiceId: 'haircut',
       },
     ] as GalleryItem[],
@@ -693,24 +586,9 @@ export const PAGE_CONTENT = {
     kicker: 'Рейтинг 4.9 · 214 відгуків',
     title: 'Відгуки',
     items: [
-      {
-        id: 'rev-1',
-        quote:
-          'Прийшов на одну стрижку — залишився на два роки. Тут реально чують, що ти хочеш.',
-        author: 'Андрій, 32',
-      },
-      {
-        id: 'rev-2',
-        quote:
-          'Найкраще гоління в Києві. Окрема подяка за те, що не поспішають.',
-        author: 'Максим, 28',
-      },
-      {
-        id: 'rev-3',
-        quote:
-          'Записуюся тільки до Дмитра. Борода нарешті виглядає так, як я хотів.',
-        author: 'Сергій, 35',
-      },
+      { id: 'rev-1', quote: 'Прийшов на одну стрижку — залишився на два роки. Тут реально чують, що ти хочеш.', author: 'Андрій, 32' },
+      { id: 'rev-2', quote: 'Найкраще гоління в Києві. Окрема подяка за те, що не поспішають.', author: 'Максим, 28' },
+      { id: 'rev-3', quote: 'Записуюся тільки до Дмитра. Борода нарешті виглядає так, як я хотів.', author: 'Сергій, 35' },
     ] as ReviewItem[],
   },
   contacts: {
@@ -730,4 +608,3 @@ export const PAGE_CONTENT = {
     backLabel: 'Повернутися до сцени',
   },
 } as const;
-
